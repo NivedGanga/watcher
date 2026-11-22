@@ -1,6 +1,6 @@
-# AgentWatch web app
+# Snitch web app
 
-The AgentWatch phone app: a progressive web app that signs the user in, shows
+The Snitch phone app: a progressive web app that signs the user in, shows
 and changes the phone-alerts flag, registers the browser for push, receives
 alerts, sends receipts, approves computers, and manages the account.
 
@@ -18,6 +18,17 @@ npm run dev                  # predev builds public/awsw.js first
 npm test                     # Vitest suite
 npm run build                # typecheck + production build into dist/
 ```
+
+Production builds require an HTTPS API origin explicitly allowed by the CSP in
+`vercel.json`. Override local development configuration when building a release:
+
+```sh
+VITE_API_BASE_URL=https://agentwatch-api-alpha.vercel.app npm run build
+```
+
+This override applies to both the page bundle and the generated service worker.
+Deploy only the resulting `dist/` assets together with `vercel.json` when using
+the static Vercel project. Never publish a build pointed at localhost.
 
 A missing `VITE_*` variable fails dev/build with a message naming it.
 
@@ -66,6 +77,14 @@ origins are rejected by the browser anyway.
 
 ## Reliability caveats
 
+PWA branding updates: the manifest stays at `/manifest.webmanifest` with the
+same app identity (`/`). The Snitch icon URLs differ from the former Tocsin
+URLs so browsers detect the update. Existing Chrome installations may require
+accepting “Review app update” in the app menu; Safari home-screen shortcuts
+may need to be removed and added again to refresh their installed name and
+splash screen. See [Chrome app updates](https://developer.chrome.com/blog/improvements-to-web-app-updates)
+and [PWA metadata updates](https://web.dev/learn/pwa/update).
+
 Phones **without Google Play services** cannot receive alerts — Chrome's push
 service is FCM. Devices where **Chrome is battery-restricted** may delay or
 drop notifications; check Chrome's battery setting if alerts stop arriving.
@@ -73,8 +92,14 @@ On iOS, push requires adding the app to the Home Screen first.
 
 ## Manual checklist
 
-- [ ] Sign in on Chrome for Android with the account used for the CLI. The
-      dashboard shows that email.
+- [ ] Sign in on Chrome for Android with the account used for the CLI. Home
+      shows setup for a new browser; Settings shows the account email.
+- [ ] Connect a computer, register this browser, and enable phone alerts.
+      The setup checklist disappears automatically. Alternatively, choose
+      the web inbox after connecting a computer.
+- [ ] Home contains only pending questions and unread notifications after
+      setup. Marking notifications read keeps pending questions available;
+      previous updates remain in History after reload.
 - [ ] Turn on alerts in this browser, then turn the flag on. The switch shows
       the server's value.
 - [ ] Close the tab and trigger a failed run from the CLI. A notification
@@ -87,6 +112,7 @@ On iOS, push requires adding the app to the Home Screen first.
 - [ ] Approve one pending computer and deny another from the approval page.
       Both show the right result.
 - [ ] Revoke a computer. Its next event is rejected, and the CLI reports it.
+- [ ] Pause phone alerts in Settings and return Home. Setup does not restart.
 - [ ] Sign out. Alerts stop in this browser.
 - [ ] Delete the account. Data is removed, and no more alerts arrive.
 - [ ] Optional: on iOS, add the app to the home screen and repeat the first
@@ -103,3 +129,18 @@ On iOS, push requires adding the app to the Home Screen first.
 - `src/components/`, `src/pages/` — dashboard sections and routes.
 - `docs/security.md` — what secrets live in the browser and why the CSP is
   strict. `NOTES.md` — decisions, conflicts, unverified items.
+
+## Workspace behavior
+
+- **Home:** first-use setup, then pending questions and unread notifications.
+  Completed setup is remembered per account in this browser. Paused alerts
+  and disconnected computers are managed in Settings rather than restarting
+  onboarding. Browsers without push can use the web inbox.
+- **History:** the latest 50 events, including read updates and question links.
+  Read status is stored per account in IndexedDB on this device and cleared
+  when signing out; it does not synchronize between devices.
+- **Settings:** browser registration, phone alerts, installation instructions
+  when not already installed, computers, and account controls.
+- Visible pages refresh notifications every 10 seconds and setup/settings
+  every 15 seconds. Questions refresh every 3 seconds. Polling pauses while
+  hidden, resumes on return, and never overlaps its own requests.

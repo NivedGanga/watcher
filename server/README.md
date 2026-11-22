@@ -1,6 +1,15 @@
-# AgentWatch API
+# Snitch API
 
-Hosted API for AgentWatch (protocol v1). TypeScript, Hono on Vercel Functions,
+Mobile answering adds the `questions` collection and indexes. The Vercel build
+runs the idempotent migration using its production environment before publishing
+the API; production credentials do not need to be copied locally. For other
+hosts, run `npm run db:migrate` before deploying. Deploy the API, then the PWA, then distribute the
+updated CLI and refresh agent instructions with `snitch init`. Existing
+clients and protocol-v1 event schemas remain compatible. See `spec/api.md` at
+the repository root for the question endpoints and lifecycle. Question retrieval
+logs contain IDs and latency only; prompt and answer content must never be logged.
+
+Hosted API for Snitch (protocol v1). TypeScript, Hono on Vercel Functions,
 MongoDB, Firebase Auth + FCM push, Resend email.
 
 Implements `spec/SPEC.md` and `spec/api.md`. See `NOTES.md` for deviations,
@@ -28,7 +37,7 @@ ambiguities, and operational details.
 ```
 npm install
 docker compose up -d mongo mongo-init  # single-node replica set on :27017 (needed for transactions)
-DATABASE_URL='mongodb://localhost:27017/agentwatch_test?replicaSet=rs0&directConnection=true' npm run db:migrate
+DATABASE_URL='mongodb://localhost:27017/snitch_test?replicaSet=rs0&directConnection=true' npm run db:migrate
 npm test                               # vitest (needs the docker db)
 npm run typecheck
 npm run dev                            # local server on :3000 (needs .env)
@@ -42,7 +51,7 @@ npm run dev                            # local server on :3000 (needs .env)
    required, so standalone or non-replicated deployments will not work).
 2. Copy the SRV connection string into `DATABASE_URL` for the API project's
    env vars, e.g.
-   `mongodb+srv://user:pass@cluster.mongodb.net/agentwatch`.
+   `mongodb+srv://user:pass@cluster.mongodb.net/snitch`.
 3. Create collections and indexes once:
    `DATABASE_URL=<connection-string> npm run db:migrate`
 
@@ -59,7 +68,7 @@ npm run dev                            # local server on :3000 (needs .env)
 
 1. Verify your sending domain at resend.com/domains.
 2. Create an API key → `RESEND_API_KEY`.
-3. `EMAIL_FROM` = e.g. `AgentWatch <alerts@yourdomain>`.
+3. `EMAIL_FROM` = e.g. `Snitch <alerts@yourdomain>`.
 
 ### 4. Secrets
 

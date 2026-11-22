@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""AgentWatch integration conformance harness.
+"""Snitch integration conformance harness.
 
 Runs every scenario in ``spec/fixtures/scenarios/`` through the three
 integration paths and checks that each produces the scenario's
 ``expected_events`` (same types, ``blocking`` and ``email_allowed``, in
 order):
 
-- Path A — ``agentwatch run`` wrapping a fake agent that only behaves
+- Path A — ``snitch run`` wrapping a fake agent that only behaves
   (prints, sleeps, blocks, exits). The wrapper alone must detect it.
 - Path B — the same fake agent, but ``question`` steps call
-  ``agentwatch ask`` and expected ``done`` events call ``agentwatch done``,
+  ``snitch ask`` and expected ``done`` events call ``snitch done``,
   inside the wrapped run.
 - Path C — a fake agent posting the same events to the API over direct
   HTTP (the urllib example from ../generic/http.md) against an in-process
@@ -17,20 +17,20 @@ order):
 
 Paths B and C apply only to scenarios whose expected events include a
 ``question`` or a ``done`` — the types an agent can report itself. The
-rest are reported ``n/a``. When no ``agentwatch`` command is available,
+rest are reported ``n/a``. When no ``snitch`` command is available,
 paths A and B are ``skip``ped.
 
 Usage:
-    python3 harness.py [--agentwatch CMD] [--scale S] [--scenario NAME]
+    python3 harness.py [--snitch CMD] [--scale S] [--scenario NAME]
 
-``--agentwatch`` is the command prefix to run (default: ``agentwatch``
+``--snitch`` is the command prefix to run (default: ``snitch``
 from PATH). Example against a source checkout:
 
-    PYTHONPATH=../cli/src python3 harness.py --agentwatch "python3 -m agentwatch"
+    PYTHONPATH=../cli/src python3 harness.py --snitch "python3 -m snitch"
 
 ``--scale`` multiplies every scenario delay and the wrapper's stall /
 timeout settings (default 0.1). Events are read from the CLI's local
-outbox (``AGENTWATCH_DATA_DIR``); nothing is sent anywhere.
+outbox (``SNITCH_DATA_DIR``); nothing is sent anywhere.
 
 Standard library only.
 """
@@ -171,9 +171,9 @@ def read_outbox_events(data_dir: Path) -> list[dict]:
     return [json.loads(r[0]) for r in rows]
 
 
-def run_wrapped(scenario: dict, agentwatch: list[str], scale: float,
+def run_wrapped(scenario: dict, snitch: list[str], scale: float,
                 mode: str, workdir: Path) -> tuple[list[dict], str]:
-    """Run the fake agent under `agentwatch run`; return (events, detail)."""
+    """Run the fake agent under `snitch run`; return (events, detail)."""
     params = scenario.get("params", {})
     timeout_s = max(1, round(params.get("run_timeout_s", 300) * scale))
     stall_s = max(1, round(params.get("stall_after_s", 60) * scale))
@@ -184,18 +184,18 @@ def run_wrapped(scenario: dict, agentwatch: list[str], scale: float,
     data_dir.mkdir(parents=True)
     pid_file = workdir / "agent.pid"
 
-    # Keep nested `agentwatch ask/done` calls on the same interpreter when
-    # the CLI is invoked as `python -m agentwatch`.
-    watch = list(agentwatch)
+    # Keep nested `snitch ask/done` calls on the same interpreter when
+    # the CLI is invoked as `python -m snitch`.
+    watch = list(snitch)
     if len(watch) >= 2 and watch[0].startswith("python") and watch[1] == "-m":
         watch[0] = sys.executable
 
     env = dict(os.environ)
     env.update(
         {
-            "AGENTWATCH_CONFIG_DIR": str(cfg_dir),
-            "AGENTWATCH_DATA_DIR": str(data_dir),
-            "AGENTWATCH_CMD": " ".join(watch),
+            "SNITCH_CONFIG_DIR": str(cfg_dir),
+            "SNITCH_DATA_DIR": str(data_dir),
+            "SNITCH_CMD": " ".join(watch),
         }
     )
 
@@ -212,7 +212,7 @@ def run_wrapped(scenario: dict, agentwatch: list[str], scale: float,
     ]
     (workdir / "scenario.json").write_text(json.dumps(scenario))
 
-    log = open(workdir / "agentwatch.log", "wb")
+    log = open(workdir / "snitch.log", "wb")
     proc = subprocess.Popen(
         cmd, env=env, stdin=subprocess.PIPE, stdout=log,
         stderr=subprocess.STDOUT,
@@ -253,7 +253,7 @@ def run_wrapped(scenario: dict, agentwatch: list[str], scale: float,
         proc.wait()
         detail = f"harness killed run after {timeout_s + 90}s"
     else:
-        detail = f"agentwatch exited {proc.returncode}"
+        detail = f"snitch exited {proc.returncode}"
     finally:
         stop.set()
         thread.join(timeout=5)
@@ -313,10 +313,10 @@ def run_direct_http(scenario: dict) -> tuple[list[dict], str]:
 # ------------------------------------------------------------ reporting
 
 
-def agentwatch_available(agentwatch: list[str]) -> bool:
+def snitch_available(snitch: list[str]) -> bool:
     try:
         proc = subprocess.run(
-            agentwatch + ["--version"], capture_output=True, timeout=10,
+            snitch + ["--version"], capture_output=True, timeout=10,
             env=os.environ,
         )
         return proc.returncode == 0
@@ -327,21 +327,21 @@ def agentwatch_available(agentwatch: list[str]) -> bool:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument(
-        "--agentwatch", default=None,
-        help="command prefix for the agentwatch CLI "
-        "(default: 'agentwatch' on PATH)",
+        "--snitch", default=None,
+        help="command prefix for the snitch CLI "
+        "(default: 'snitch' on PATH)",
     )
     ap.add_argument("--scale", type=float, default=0.1,
                     help="time scale for scenario delays (default 0.1)")
     ap.add_argument("--scenario", help="run one scenario by name")
     args = ap.parse_args()
 
-    agentwatch = (
-        shlex.split(args.agentwatch)
-        if args.agentwatch
-        else [shutil.which("agentwatch") or "agentwatch"]
+    snitch = (
+        shlex.split(args.snitch)
+        if args.snitch
+        else [shutil.which("snitch") or "snitch"]
     )
-    cli_ok = agentwatch_available(agentwatch)
+    cli_ok = snitch_available(snitch)
 
     scenario_paths = sorted(SCENARIOS_DIR.glob("*.json"))
     if args.scenario:
@@ -364,11 +364,11 @@ def main() -> int:
 
         # Path A — bare wrapper.
         if not cli_ok:
-            row["A"] = ("SKIP", "agentwatch command not available")
+            row["A"] = ("SKIP", "snitch command not available")
         else:
             with tempfile.TemporaryDirectory(prefix="aw-patha-") as td:
                 produced, detail = run_wrapped(
-                    scenario, agentwatch, args.scale, "observe", Path(td)
+                    scenario, snitch, args.scale, "observe", Path(td)
                 )
             diffs = compare(scenario["expected_events"], produced)
             row["A"] = ("FAIL", "; ".join(diffs) or detail) if diffs else ("PASS", detail)
@@ -377,11 +377,11 @@ def main() -> int:
         if not applicable_bc:
             row["B"] = ("N/A", "no agent-reported events in scenario")
         elif not cli_ok:
-            row["B"] = ("SKIP", "agentwatch command not available")
+            row["B"] = ("SKIP", "snitch command not available")
         else:
             with tempfile.TemporaryDirectory(prefix="aw-pathb-") as td:
                 produced, detail = run_wrapped(
-                    scenario, agentwatch, args.scale, "instrumented", Path(td)
+                    scenario, snitch, args.scale, "instrumented", Path(td)
                 )
             diffs = compare(scenario["expected_events"], produced)
             row["B"] = ("FAIL", "; ".join(diffs) or detail) if diffs else ("PASS", detail)

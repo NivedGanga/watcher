@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import type { Vars } from '../middleware/auth.js';
-import { machineAuth, getConfig, getDb, getDeps, getPrincipal } from '../middleware/auth.js';
+import { machineAuth, getDb, getDeps, getPrincipal } from '../middleware/auth.js';
 import { validationFailed, notFound, limitReached, rateLimited, unauthorized, apiError } from '../lib/errors.js';
 import { validateBody, validateEvent, validateSignal, validateHeartbeat, firstError } from '../lib/validate.js';
-import { route, shouldAutoOff } from '../routing/route.js';
+import { route } from '../routing/route.js';
 import { applyRoutePlan } from '../worker/plan.js';
 import * as repo from '../repo.js';
 import { EMAIL_MONTHLY_CAP } from '../lib/time.js';
@@ -31,7 +31,6 @@ machineRoutes.post('/api/events', machineAuth, async (c) => {
   const p = machinePrincipal(c);
   if (!p) return unauthorized(c);
   const db = getDb(c);
-  const config = getConfig(c);
   const deps = getDeps(c);
   const now = new Date();
 
@@ -82,7 +81,7 @@ machineRoutes.post('/api/events', machineAuth, async (c) => {
         continue;
       }
 
-      const state = await repo.loadRouteState(t, p.userId, agent, now, config.awayMaxHours);
+      const state = await repo.loadRouteState(t, p.userId, agent, now);
       const plan = route(
         {
           id,
@@ -127,9 +126,6 @@ machineRoutes.post('/api/signals', machineAuth, async (c) => {
   const p = machinePrincipal(c);
   if (!p) return unauthorized(c);
   const db = getDb(c);
-  const config = getConfig(c);
-  const deps = getDeps(c);
-  const now = new Date();
 
   const parsed = await readLimitedBody(c);
   if ('error' in parsed) return validationFailed(c, parsed.error);
@@ -146,12 +142,8 @@ machineRoutes.post('/api/signals', machineAuth, async (c) => {
     reason?: string;
   }
   const results: Result[] = [];
-  const returnIdleSeconds = config.returnIdleMinutes * 60;
-
   await db.transaction(async (tx) => {
     const t = repo.asDb(tx);
-    const user = await repo.lockUser(t, p.userId);
-    let flagOn = user?.notifyOnPhone ?? false;
 
     for (const raw of rawSignals) {
       if (!validateSignal(raw)) {
@@ -176,30 +168,6 @@ machineRoutes.post('/api/signals', machineAuth, async (c) => {
       if (outcome === 'duplicate') {
         results.push({ id: String(s['id']), status: 'duplicate' });
         continue;
-      }
-      // Auto-off applies inside the same transaction as the flag update.
-      if (
-        s['kind'] === 'input_resumed' &&
-        user &&
-        flagOn &&
-        shouldAutoOff(
-          {
-            notifyOnPhone: flagOn,
-            phoneAlertsSince: user.phoneAlertsSince?.getTime() ?? null,
-            emailVerified: user.emailVerified,
-          },
-          { at: new Date(String(s['at'])).getTime(), idleSeconds: Number(s['idle_seconds']) },
-          returnIdleSeconds,
-        )
-      ) {
-        await repo.setNotifyFlag(t, p.userId, false, now);
-        flagOn = false;
-        await deps.jobs.enqueue(
-          'state_push',
-          { user_id: p.userId },
-          now,
-          { dbOrTx: t, dedupeKey: `sp:${p.userId}:autooff:${String(s['id'])}` },
-        );
       }
       results.push({ id: String(s['id']), status: 'accepted' });
     }

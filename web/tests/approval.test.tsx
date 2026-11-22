@@ -50,6 +50,26 @@ describe('approval page', () => {
     mockAuth.loading = false;
   });
 
+  it('shows an accessible skeleton while authentication is loading', () => {
+    mockAuth.loading = true;
+    mockAuth.user = null as never;
+    renderApproval();
+    expect(screen.getByRole('status', { name: 'Checking sign-in…' })).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('keeps the code visible and shows a skeleton while looking up a computer', async () => {
+    let finish!: (value: typeof pending) => void;
+    mockApi.pendingApproval.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    renderApproval();
+    expect(await screen.findByRole('status', { name: 'Loading computer details…' })).toBeVisible();
+    expect(screen.getByLabelText(/code shown by the cli/i)).toHaveValue('XKCD-9W2P');
+    expect(screen.getByLabelText(/code shown by the cli/i)).toBeDisabled();
+    finish(pending);
+    expect(await screen.findByText('workstation')).toBeVisible();
+    expect(screen.queryByRole('status', { name: 'Loading computer details…' })).toBeNull();
+  });
+
   it('normalizes the code to XXXX-XXXX and looks it up', async () => {
     mockApi.pendingApproval.mockResolvedValue(pending);
     renderApproval('/device?user_code=xkcd 9w-2p');
@@ -76,7 +96,7 @@ describe('approval page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     expect(mockApi.approveDevice).toHaveBeenCalledWith('XKCD-9W2P');
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Computer connected. You can close this page.',
+      'Computer connected. Continue to Home to finish setup or view your inbox.',
     );
   });
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Sync the AgentWatch instructions block into agent instruction files.
+"""Sync the Snitch instructions block into agent instruction files.
 
 The block lives in ``integrations/generic/instructions.md`` between
-``<!-- agentwatch:start -->`` and ``<!-- agentwatch:end -->`` markers. This
+``<!-- snitch:start -->`` and ``<!-- snitch:end -->`` markers. This
 tool copies it into every target file that carries the same markers,
 replacing only the marked region and leaving all other text untouched.
 
@@ -21,8 +21,8 @@ import argparse
 import sys
 from pathlib import Path
 
-START_MARKER = "<!-- agentwatch:start -->"
-END_MARKER = "<!-- agentwatch:end -->"
+START_MARKER = "<!-- snitch:start -->"
+END_MARKER = "<!-- snitch:end -->"
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SOURCE = REPO_ROOT / "integrations" / "generic" / "instructions.md"
@@ -51,12 +51,18 @@ def load_source(path: Path) -> str:
 
 def render(original: str, source: str, append: bool, target: Path) -> str:
     """Return the new content for ``target``; raise SyncError if refused."""
+    # Upgrade the old block in place, preserving surrounding instructions.
+    if START_MARKER not in original and END_MARKER not in original:
+        legacy_start = "<!-- agentwatch:start -->"
+        legacy_end = "<!-- agentwatch:end -->"
+        if legacy_start in original or legacy_end in original:
+            original = original.replace(legacy_start, START_MARKER).replace(legacy_end, END_MARKER)
     starts = original.count(START_MARKER)
     ends = original.count(END_MARKER)
     if starts == 0 and ends == 0:
         if not append:
             raise SyncError(
-                f"{target}: no agentwatch markers; pass --append to add the block"
+                f"{target}: no snitch markers; pass --append to add the block"
             )
         base = original
         if base and not base.endswith("\n"):
@@ -103,7 +109,7 @@ def sync_target(target: Path, source: str, append: bool, check: bool) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Sync the marked AgentWatch instructions block into "
+        description="Sync the marked Snitch instructions block into "
         "agent instruction files."
     )
     parser.add_argument(

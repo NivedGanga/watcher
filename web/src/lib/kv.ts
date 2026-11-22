@@ -4,6 +4,7 @@
 //
 // One object store, key -> structured-cloneable value.
 
+// Keep the storage ID so the rebrand preserves device credentials and receipts.
 const DB_NAME = 'agentwatch';
 const STORE = 'kv';
 const VERSION = 1;

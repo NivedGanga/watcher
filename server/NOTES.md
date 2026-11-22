@@ -57,11 +57,11 @@ recorded here.
   records the 6th event for routing/urgency/email gating.
 - **Device re-registration** of an existing FCM token rotates the secret and
   clears `revoked_at` (re-registration is treated as intent to use the device).
-- **`host_silent` email subject**: `[agentwatch] {host} has stopped
+- **`host_silent` email subject**: `[snitch] {host} has stopped
   reporting.`; body repeats the sentence plus machine/time.
-- **Hard cap** is enforced on the tick, and also evaluated at route time
-  (effective flag) per SPEC: "events received after the deadline are routed
-  with the flag off."
+- **Phone alerts** persist until explicitly disabled by the user. Signals,
+  routing, and scheduler ticks never expire or switch off the preference.
+  Former `AWAY_MAX_HOURS` and `RETURN_IDLE_MINUTES` settings are ignored.
 - **"Computers page" link** in the connected email = `{APP_URL}/computers`.
 - **Tuple dedupe window**: |Δevent_timestamp| ≤ 600 s.
 - **Approving a pending code**: codes are not user-bound until approval (RFC

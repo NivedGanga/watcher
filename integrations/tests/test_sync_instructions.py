@@ -15,8 +15,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOL = REPO_ROOT / "integrations" / "tools" / "sync_instructions.py"
 SOURCE = REPO_ROOT / "integrations" / "generic" / "instructions.md"
 
-START = "<!-- agentwatch:start -->"
-END = "<!-- agentwatch:end -->"
+START = "<!-- snitch:start -->"
+END = "<!-- snitch:end -->"
 
 
 def run_tool(*args: str) -> subprocess.CompletedProcess:
@@ -48,7 +48,7 @@ def test_replaces_only_marked_block(target: Path, source_text: str):
     text = target.read_text()
     assert text.startswith("# Agent file\n\n")
     assert text.endswith("\n\nTrailing text.\n")
-    assert "## AgentWatch" in text
+    assert "## Snitch" in text
     assert "old block contents" not in text
     # The block is the source verbatim, markers included.
     assert source_text.rstrip("\n") in text
@@ -64,10 +64,18 @@ def test_idempotent(target: Path):
     assert target.read_text() == first
 
 
+def test_upgrades_legacy_markers(target: Path, source_text: str):
+    target.write_text(target.read_text().replace("snitch:", "agentwatch:"))
+    result = run_tool("--target", str(target))
+    assert result.returncode == 0, result.stderr
+    assert target.read_text() == "# Agent file\n\n" + source_text.rstrip("\n") + "\n\nTrailing text.\n"
+    assert "in sync" in run_tool("--check", "--target", str(target)).stdout
+
+
 def test_check_fails_on_drift(target: Path):
     assert run_tool("--target", str(target)).returncode == 0
     # Introduce drift inside the markers.
-    text = target.read_text().replace("## AgentWatch", "## AgentWatch STALE")
+    text = target.read_text().replace("## Snitch", "## Snitch STALE")
     target.write_text(text)
     result = run_tool("--check", "--target", str(target))
     assert result.returncode == 1
@@ -87,7 +95,7 @@ def test_refuses_file_without_markers(tmp_path: Path):
     f.write_text("# No markers here\n", encoding="utf-8")
     result = run_tool("--target", str(f))
     assert result.returncode == 2
-    assert "no agentwatch markers" in result.stderr
+    assert "no snitch markers" in result.stderr
     assert f.read_text() == "# No markers here\n"
 
 
@@ -136,8 +144,8 @@ def test_multiple_targets(tmp_path: Path):
         f.write_text(f"{START}\nx\n{END}\n", encoding="utf-8")
     result = run_tool("--target", str(a), "--target", str(b))
     assert result.returncode == 0
-    assert "## AgentWatch" in a.read_text()
-    assert "## AgentWatch" in b.read_text()
+    assert "## Snitch" in a.read_text()
+    assert "## Snitch" in b.read_text()
 
 
 def test_repo_agents_md_in_sync():

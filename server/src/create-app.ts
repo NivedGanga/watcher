@@ -12,6 +12,7 @@ import { enrollRoutes } from './routes/enroll.js';
 import { machineRoutes } from './routes/machine.js';
 import { browserRoutes } from './routes/browser.js';
 import { jobRoutes } from './routes/jobs.js';
+import { questionRoutes } from './routes/questions.js';
 
 export interface AppOptions {
   config: Config;
@@ -46,6 +47,7 @@ export function createApp(opts: AppOptions) {
   app.route('/', machineRoutes);
   app.route('/', browserRoutes);
   app.route('/', jobRoutes);
+  app.route('/', questionRoutes);
 
   app.notFound((c) => c.json(errorBody('not_found', 'Resource does not exist'), 404));
 

@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useApi } from '../lib/ApiContext';
 import { ApiError } from '../lib/api';
 import { kvClear, getDeviceCredentials } from '../lib/kv';
+import { PendingLabel } from './Skeleton';
 
 // Sign out: revoke this browser's device, sign out of Firebase, clear local
 // device credentials.
@@ -59,7 +60,7 @@ export function AccountSection() {
   const onDelete = async () => {
     if (
       !window.confirm(
-        'Delete your Tocsin account? All machines, devices, and events are removed immediately. This cannot be undone.',
+        'Delete your Snitch account? All machines, devices, and events are removed immediately. This cannot be undone.',
       )
     )
       return;
@@ -74,28 +75,30 @@ export function AccountSection() {
   };
 
   return (
-    <section className="card" aria-label="Account">
+    <section className="card account-card" id="account" tabIndex={-1} aria-label="Account">
       <h2>Account</h2>
-      <p>
-        Signed in as <strong data-testid="account-email">{user?.email ?? 'unknown'}</strong>
-      </p>
+      <p className="muted small">Signed in as</p>
+      <p className="account-email"><strong data-testid="account-email">{user?.email ?? 'unknown'}</strong></p>
       <p className="muted small">
-        Alerts go to the computer events sent by the agentwatch CLI signed in with this account. If
-        this isn&apos;t the right account, sign out and sign in with the account used for the CLI.
+        Use the same Google account here and in the Snitch CLI to keep your computers and alerts together.
       </p>
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      <div className="row gap">
-        <button onClick={onSignOut} disabled={busy !== null}>
-          {busy === 'signout' ? 'Signing out…' : 'Sign out'}
-        </button>
-        <button onClick={onDelete} disabled={busy !== null} className="danger">
-          {busy === 'delete' ? 'Deleting…' : 'Delete account'}
+      <div className="account-actions">
+        <button onClick={onSignOut} disabled={busy !== null} aria-busy={busy === 'signout'}>
+          <PendingLabel pending={busy === 'signout'} label="Signing out…">Sign out</PendingLabel>
         </button>
       </div>
+      <details className="danger-zone">
+        <summary>Delete account</summary>
+        <p className="muted small">Permanently remove your account, computers, and alert history. This cannot be undone.</p>
+        <button onClick={onDelete} disabled={busy !== null} className="danger" aria-busy={busy === 'delete'}>
+          <PendingLabel pending={busy === 'delete'} label="Deleting…">Delete account</PendingLabel>
+        </button>
+      </details>
     </section>
   );
 }

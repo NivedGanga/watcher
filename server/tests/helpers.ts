@@ -23,7 +23,7 @@ import { runTick } from '../src/worker/tick.js';
 
 export const TEST_DATABASE_URL =
   process.env.DATABASE_URL ??
-  'mongodb://localhost:27017/agentwatch_test?replicaSet=rs0&directConnection=true';
+  'mongodb://localhost:27017/snitch_test?replicaSet=rs0&directConnection=true';
 
 const shared = createDb(TEST_DATABASE_URL);
 export const db: Db = shared.db;
@@ -41,8 +41,6 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     machineKeyPepper: 'test-pepper',
     cronSecret: 'cron-secret-value',
     healthcheckUrl: 'https://hc.example.com/ping/1',
-    awayMaxHours: 8,
-    returnIdleMinutes: 5,
     ...overrides,
   };
 }

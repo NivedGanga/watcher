@@ -1,4 +1,4 @@
-# AgentWatch conformance
+# Snitch conformance
 
 This directory describes how a third-party implementation (a server, a
 routing engine, or a CLI) checks itself against the normative fixtures in
@@ -34,9 +34,9 @@ this repository:
 - `{"kind": "events"}` — feed `events` to the router in order, at their
   `timestamp`s. If `advance_to` is present, run scheduled work (window
   close-out, reminders, fallbacks) up to that instant afterwards.
-- `{"kind": "signal"}` — deliver `signals` to the flag/auto-off logic.
+- `{"kind": "signal"}` — record `signals` without changing the phone preference.
 - `{"kind": "tick"}` — run one scheduler tick at `now` (silence detection,
-  fallbacks, reminders, grouping close-out, hard cap).
+  fallbacks, reminders, grouping close-out). Ticks do not change the phone preference.
 - `{"kind": "silence_check"}` — evaluate the 15-minute silence rule for
   `machine` at `now`.
 - `{"kind": "http", "method", "path", "body"}` — perform the request as the

@@ -36,11 +36,11 @@ export function alertPushData(
   };
 }
 
-export function statePushData(on: boolean, until: string | null, now: Date): Record<string, string> {
+export function statePushData(on: boolean, now: Date): Record<string, string> {
   return {
     type: 'state',
     on: on ? 'true' : 'false',
-    until: on && until ? until : '',
+    until: '',
     timestamp: rfc3339(now),
   };
 }
@@ -108,6 +108,11 @@ export async function executeDelivery(
   const event = await repo.getEvent(db, delivery.userId, delivery.eventId);
   if (!event) {
     await repo.markDelivery(db, delivery.id, { status: 'failed', skipReason: 'event_missing' });
+    return;
+  }
+
+  if (await repo.questionIsClosed(db, delivery.userId, delivery.eventId, now)) {
+    await repo.markDelivery(db, delivery.id, { status: 'skipped', skipReason: 'question_closed' });
     return;
   }
 
@@ -182,13 +187,13 @@ export function buildEmail(
   config: Config,
 ): { subject: string; text: string } {
   if (kind === 'host_silent' || event.type === 'host_silent') {
-    const subject = `[agentwatch] ${event.host} has stopped reporting.`;
+    const subject = `[snitch] ${event.host} has stopped reporting.`;
     const text = `${event.host} has stopped reporting.\n\nmachine: ${event.host}\ntime: ${rfc3339(event.eventTimestamp)}\n\nManage alerts: ${config.appUrl}`;
     return { subject, text };
   }
   const eventType =
     kind === 'grouped' || kind === 'group_closed' ? kind : event.type;
-  const subject = `[agentwatch] ${event.agent}: ${eventType} on ${event.host}`;
+  const subject = `[snitch] ${event.agent}: ${eventType} on ${event.host}`;
   const lines = [
     event.summary,
     '',
@@ -198,6 +203,7 @@ export function buildEmail(
   if (event.durationS !== null) lines.push(`duration: ${event.durationS}s`);
   if (event.exitCode !== null) lines.push(`exit code: ${event.exitCode}`);
   if (kind === 'reminder') lines.unshift('Reminder: this question may still be unanswered.');
+  if (event.type === 'question') lines.push('', `View question: ${config.appUrl}/?alert=${encodeURIComponent(event.id)}`);
   return { subject, text: lines.join('\n') };
 }
 
@@ -212,11 +218,7 @@ export async function sendStatePushes(
   const user = await repo.getUser(db, userId);
   if (!user) return 0;
   const devices = await repo.listActiveDevices(db, userId, now);
-  const until =
-    user.notifyOnPhone && user.phoneAlertsSince
-      ? rfc3339(new Date(user.phoneAlertsSince.getTime() + config.awayMaxHours * 3_600_000))
-      : null;
-  const data = statePushData(user.notifyOnPhone, until, now);
+  const data = statePushData(user.notifyOnPhone, now);
   let sent = 0;
   for (const device of devices) {
     try {

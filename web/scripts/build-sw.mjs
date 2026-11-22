@@ -1,5 +1,5 @@
 // Bundles src/shared/awsw.ts into public/awsw.js as an IIFE exposing
-// `AgentWatchSW`, and injects the build-time API base URL and Firebase config
+// `SnitchSW`, and injects the build-time API base URL and Firebase config
 // (the service worker is a static file and cannot read import.meta.env).
 //
 // Reads .env.local / .env (dotenv-style KEY=VALUE) plus process.env.
@@ -56,12 +56,12 @@ await build({
   entryPoints: [join(root, 'src/shared/awsw.ts')],
   bundle: true,
   format: 'iife',
-  globalName: 'AgentWatchSW',
+  globalName: 'SnitchSW',
   platform: 'browser',
   target: 'es2020',
   outfile: join(root, 'public/awsw.js'),
   banner: {
-    js: `self.AGENTWATCH_API_BASE = ${JSON.stringify(env.VITE_API_BASE_URL.replace(/\/+$/, ''))};\n` +
+    js: `self.SNITCH_API_BASE = ${JSON.stringify(env.VITE_API_BASE_URL.replace(/\/+$/, ''))};\n` +
       `firebase.initializeApp(${JSON.stringify(firebaseConfig)});`,
   },
 });

@@ -2,9 +2,9 @@
 
 
 
-from agentwatch import commands, events
-from agentwatch.config import load
-from agentwatch.redact import Redactor
+from snitch import commands, events
+from snitch.config import load
+from snitch.redact import Redactor
 from conftest import outbox_events, run_cli_blocking
 
 
@@ -102,8 +102,8 @@ def test_ask_inside_run_uses_env_identity(env):
         ["ask", "continue?"],
         env,
         extra_env={
-            "AGENTWATCH_RUN_ID": "run-abc",
-            "AGENTWATCH_AGENT": "myagent",
+            "SNITCH_RUN_ID": "run-abc",
+            "SNITCH_AGENT": "myagent",
         },
     )
     assert rc == 0

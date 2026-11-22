@@ -1,4 +1,4 @@
-"""In-process fake of the AgentWatch API for the conformance harness.
+"""In-process fake of the Snitch API for the conformance harness.
 
 Implements the machine endpoints of spec/api.md that a client can hit:
 ``POST /api/events``, ``POST /api/signals``, ``POST /api/heartbeat`` —

@@ -1,10 +1,10 @@
-# Security notes — AgentWatch web app
+# Security notes — Snitch web app
 
 ## What lives in this browser
 
 | Secret | Where | Scope |
 |---|---|---|
-| `device_secret` | IndexedDB (`agentwatch` DB, `kv` store) | Calls `POST /api/receipts` and `POST /api/devices/seen` only. Not an account credential. |
+| `device_secret` | IndexedDB (`agentwatch` DB, `kv` store; retained for upgrade compatibility) | Calls `POST /api/receipts` and `POST /api/devices/seen` only. Not an account credential. |
 | Firebase ID token | Held by the Firebase SDK (IndexedDB-managed session) | Sent as `Authorization: Bearer` **only** to the API origin. |
 | FCM registration token | Firebase SDK | Identifies this browser's push subscription to FCM. |
 

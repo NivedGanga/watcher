@@ -1,4 +1,4 @@
-# Build and publish the agentwatch CLI to PyPI via trusted publishing
+# Build and publish the snitch CLI to PyPI via trusted publishing
 # (OIDC — no stored tokens or secrets). Trigger: push a tag like
 # `cli-v0.1.0`. Configure the trusted publisher on PyPI with this repo,
 # this workflow file, and environment `pypi`.
@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/agentwatch
+      url: https://pypi.org/p/snitch
     permissions:
       id-token: write  # mandatory for trusted publishing
     steps:

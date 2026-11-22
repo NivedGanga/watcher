@@ -41,7 +41,6 @@ export interface RouteState {
   activeDeviceIds: string[];
   /** Open grouping window for (user, agent), or null. */
   group: RouteGroup | null;
-  awayMaxHours: number;
 }
 
 export type Routing =
@@ -87,13 +86,6 @@ export interface RoutePlan {
   group?: GroupUpdate;
 }
 
-/** The away flag, accounting for the hard cap deadline (SPEC: events after the deadline are routed with the flag off). */
-export function effectiveFlag(account: RouteAccount, now: number, awayMaxHours: number): boolean {
-  if (!account.notifyOnPhone) return false;
-  if (account.phoneAlertsSince === null) return true;
-  return now < account.phoneAlertsSince + awayMaxHours * 3_600_000;
-}
-
 interface TableResult {
   routing: Routing;
   pushes: PushPlan[];
@@ -124,7 +116,7 @@ function tableRoute(
   const summary = opts.summary ?? event.summary;
   const urgency =
     opts.urgency ?? (HIGH_URGENCY.has(asType) ? 'high' : 'normal');
-  const flag = effectiveFlag(state.account, state.now, state.awayMaxHours);
+  const flag = state.account.notifyOnPhone;
   const hasApp = state.activeDeviceIds.length > 0;
 
   // Email gate: 'done' (and grouped/closing messages it triggers) requires
@@ -305,30 +297,10 @@ function toPlan(r: TableResult, now: number, group: GroupUpdate | undefined): Ro
   return plan;
 }
 
-/** Auto-off: does an input_resumed signal turn the flag off? */
-export function shouldAutoOff(
-  account: RouteAccount,
-  signal: { at: number; idleSeconds: number },
-  returnIdleSeconds: number,
-): boolean {
-  if (!account.notifyOnPhone) return false;
-  if (account.phoneAlertsSince === null) return false;
-  return signal.idleSeconds >= returnIdleSeconds && signal.at > account.phoneAlertsSince;
-}
-
 /** Silence check: is a machine silent at `now`? */
 export function isSilent(lastHeartbeatAt: number | null, now: number): boolean {
   if (lastHeartbeatAt === null) return false;
   return now - lastHeartbeatAt >= 15 * 60_000;
-}
-
-/** Hard cap: must the flag be turned off at `now`? */
-export function hardCapExceeded(account: RouteAccount, now: number, awayMaxHours: number): boolean {
-  return (
-    account.notifyOnPhone &&
-    account.phoneAlertsSince !== null &&
-    now >= account.phoneAlertsSince + awayMaxHours * 3_600_000
-  );
 }
 
 /** Device activity rule from SPEC: active iff not revoked AND last_seen_at strictly within 14 days. */

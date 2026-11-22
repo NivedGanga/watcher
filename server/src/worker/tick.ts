@@ -15,8 +15,8 @@ const SILENCE_MS = 15 * 60_000;
 const RETENTION_INTERVAL_MS = 24 * 3_600_000;
 
 /**
- * One scheduler tick (~1/min). Claims due jobs, runs the silence detector and
- * hard cap, drains pending deliveries, applies retention once a day, then
+ * One scheduler tick (~1/min). Claims due jobs, runs the silence detector,
+ * drains pending deliveries, applies retention once a day, then
  * pings the healthcheck. Safe to run concurrently — claiming is atomic.
  */
 export async function runTick(
@@ -53,13 +53,7 @@ export async function runTick(
     }
   }
 
-  // 3. Hard cap.
-  const expiredUsers = await repo.hardCapSweep(db, now, config.awayMaxHours * 3_600_000);
-  for (const userId of expiredUsers) {
-    await sendStatePushes(db, deps, config, userId, now);
-  }
-
-  // 4. Drain due deliveries. Deliveries created mid-tick (e.g. by the
+  // 3. Drain due deliveries. Deliveries created mid-tick (e.g. by the
   // silence check or by jobs above) have next_attempt_at marginally after
   // the tick's `now`, so drain against the later of the two clocks.
   const drainNow = new Date(Math.max(now.getTime(), Date.now()));
@@ -79,7 +73,7 @@ export async function runTick(
 }
 
 async function finish(db: repo.Q, deps: Deps, config: Config, now: Date): Promise<{ ok: true }> {
-  // 5. Retention, at most once per 24h.
+  // 4. Retention, at most once per 24h.
   const last = await repo.getSystemState(db, 'retention_last_run');
   if (!last || now.getTime() - new Date(last).getTime() > RETENTION_INTERVAL_MS) {
     await repo.deleteOldEvents(db, new Date(now.getTime() - 30 * 24 * 3_600_000));
@@ -87,7 +81,7 @@ async function finish(db: repo.Q, deps: Deps, config: Config, now: Date): Promis
     await repo.deleteExpiredAuthorizations(db, now);
     await repo.setSystemState(db, 'retention_last_run', now.toISOString());
   }
-  // 6. Healthcheck ping.
+  // 5. Healthcheck ping.
   try {
     await deps.healthcheck.ping(config.healthcheckUrl);
   } catch {
@@ -102,6 +96,7 @@ async function runJob(db: repo.Q, deps: Deps, config: Config, job: repo.JobRow, 
     case 'email_fallback': {
       const userId = String(p['user_id']);
       const eventId = String(p['event_id']);
+      if (await repo.questionIsClosed(db, userId, eventId, now)) return;
       if (await repo.hasEmailDelivery(db, eventId)) return; // idempotent
       const acked = await repo.eventHasAckedPush(db, userId, eventId);
       await repo.insertDelivery(db, {
@@ -116,7 +111,10 @@ async function runJob(db: repo.Q, deps: Deps, config: Config, job: repo.JobRow, 
       const eventId = String(p['event_id']);
       const runId = String(p['run_id']);
       const questionTs = new Date(String(p['question_ts']));
-      const cancelled = await repo.hasOutputSeen(db, userId, runId, questionTs);
+      const question = await repo.getQuestion(db, userId, eventId, now);
+      const cancelled = question
+        ? question.status !== 'pending'
+        : await repo.hasOutputSeen(db, userId, runId, questionTs);
       const existing = await repo.getEmailDelivery(db, eventId);
       if (existing) {
         // A skipped placeholder (e.g. receipt-suppressed fallback) is
@@ -147,15 +145,15 @@ async function runJob(db: repo.Q, deps: Deps, config: Config, job: repo.JobRow, 
     }
     case 'test_email': {
       await sendSimpleEmail(db, deps, config, String(p['user_id']), now, (user) => ({
-        subject: `[agentwatch] test email`,
-        text: `This is a test alert from AgentWatch for machine ${String(p['machine_name'])}.\n\nManage alerts: ${config.appUrl}`,
+        subject: `[snitch] test email`,
+        text: `This is a test alert from Snitch for machine ${String(p['machine_name'])}.\n\nManage alerts: ${config.appUrl}`,
       }));
       return;
     }
     case 'machine_connected_email': {
       await sendSimpleEmail(db, deps, config, String(p['user_id']), now, () => ({
-        subject: `[agentwatch] New computer connected`,
-        text: `A new computer was connected to your AgentWatch account.\n\nname: ${String(p['client_name'])}\nos: ${String(p['client_os'])}\n\nManage computers: ${config.appUrl}/computers`,
+        subject: `[snitch] New computer connected`,
+        text: `A new computer was connected to your Snitch account.\n\nname: ${String(p['client_name'])}\nos: ${String(p['client_os'])}\n\nManage computers: ${config.appUrl}/computers`,
       }));
       return;
     }
@@ -213,7 +211,7 @@ async function closeGroupWindow(
       eventTimestamp: latest.eventTimestamp.getTime(),
       emailAllowed: trigger.emailAllowed,
     },
-    await repo.loadRouteState(db, userId, agent, now, config.awayMaxHours),
+    await repo.loadRouteState(db, userId, agent, now),
     trigger.type,
     'group_closed',
     summary,
@@ -231,11 +229,11 @@ async function createHostSilentEvent(
   const runId = (await repo.latestRunId(db, machine.userId, machine.id)) ?? 'none';
   const id = randomUUID();
   const summary = `${machine.name} has stopped reporting.`;
-  const state = await repo.loadRouteState(db, machine.userId, 'agentwatch', now, config.awayMaxHours);
+  const state = await repo.loadRouteState(db, machine.userId, 'snitch', now);
   const event = {
     id,
     type: 'host_silent',
-    agent: 'agentwatch',
+    agent: 'snitch',
     runId,
     host: machine.name,
     summary,
@@ -247,7 +245,7 @@ async function createHostSilentEvent(
     userId: machine.userId,
     id,
     machineId: machine.id,
-    agent: 'agentwatch',
+    agent: 'snitch',
     runId,
     host: machine.name,
     type: 'host_silent',
@@ -259,6 +257,6 @@ async function createHostSilentEvent(
     eventTimestamp: now,
     routing: plan.routing,
   });
-  await applyRoutePlan(db, deps, machine.userId, { id, agent: 'agentwatch' }, plan);
+  await applyRoutePlan(db, deps, machine.userId, { id, agent: 'snitch' }, plan);
   log.info('host_silent event created', { machineId: machine.id });
 }

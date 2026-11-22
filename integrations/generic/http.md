@@ -1,7 +1,7 @@
 # Direct HTTP integration
 
 For agents running inside your own code: post events to the API yourself.
-**Prefer the CLI.** `agentwatch` already handles the outbox (events are
+**Prefer the CLI.** `snitch` already handles the outbox (events are
 queued on disk and survive crashes and restarts), sender-side redaction of
 summaries, retries and rate-limit backoff, heartbeats, and the machine-key
 lifecycle. Direct HTTP means taking on all of that work.
@@ -11,7 +11,7 @@ Base URL: `https://<host>/api`.
 ## What you need
 
 - A **machine key**: `aw_<machine_id>_<secret>`, issued once by the device
-  enrollment flow (`agentwatch login` on the machine, or the equivalent
+  enrollment flow (`snitch login` on the machine, or the equivalent
   `POST /api/device/start` + `POST /api/device/token` exchange). Store it
   like a password; it is shown exactly once.
 - **Two headers on every request:**
@@ -36,7 +36,7 @@ idempotency key), `agent`, `run_id`, `host`, `type`, `blocking` (`true` for
 (one line, ≤200 chars, **redacted before sending** using
 `spec/redaction.json`), `exit_code`, `duration_s`, `email_allowed`,
 `timestamp` (RFC 3339 UTC ending `Z`). Unknown fields are rejected. If the
-agent runs inside `agentwatch run`, reuse `$AGENTWATCH_RUN_ID` so signals
+agent runs inside `snitch run`, reuse `$SNITCH_RUN_ID` so signals
 and reminders attach to the run.
 
 ## Responses

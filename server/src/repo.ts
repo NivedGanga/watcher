@@ -106,31 +106,11 @@ export async function setNotifyFlag(db: Q, userId: string, enabled: boolean, now
   );
 }
 
-/** Hard-cap sweep: turn off flags past the deadline. Returns affected user ids. */
-export async function hardCapSweep(db: Q, now: Date, awayMaxMs: number): Promise<string[]> {
-  const deadline = new Date(now.getTime() - awayMaxMs);
-  const users = col(db, 'users');
-  const docs = await users
-    .find(
-      {
-        notifyOnPhone: true,
-        phoneAlertsSince: { $ne: null, $lte: deadline },
-        deletedAt: null,
-      },
-      { projection: { _id: 1 }, ...S(db) },
-    )
-    .toArray();
-  const ids = docs.map((d) => d._id as string);
-  if (ids.length > 0) {
-    await users.updateMany({ _id: { $in: ids } }, { $set: { notifyOnPhone: false } }, S(db));
-  }
-  return ids;
-}
-
 export async function deleteAccount(db: Q, userId: string): Promise<void> {
   const now = new Date();
   await col(db, 'deliveries').deleteMany({ userId }, S(db));
   await col(db, 'events').deleteMany({ userId }, S(db));
+  await col(db, 'questions').deleteMany({ userId }, S(db));
   await col(db, 'signals').deleteMany({ userId }, S(db));
   await col(db, 'groups').deleteMany({ userId }, S(db));
   await col(db, 'usage_monthly').deleteMany({ userId }, S(db));
@@ -528,6 +508,7 @@ export async function listRecentEvents(
 }
 
 export async function deleteOldEvents(db: Q, cutoff: Date): Promise<void> {
+  await col(db, 'questions').deleteMany({ createdAt: { $lt: cutoff } }, S(db));
   const stale = await col(db, 'events')
     .find({ receivedAt: { $lt: cutoff } }, { projection: { userId: 1, id: 1 }, ...S(db) })
     .toArray();
@@ -538,6 +519,95 @@ export async function deleteOldEvents(db: Q, cutoff: Date): Promise<void> {
     );
   }
   await col(db, 'events').deleteMany({ receivedAt: { $lt: cutoff } }, S(db));
+}
+
+// ---------- mobile questions ----------
+
+export interface QuestionInput {
+  id: string;
+  agent: string;
+  run_id: string;
+  host: string;
+  prompt: string;
+  options: { id: string; label: string }[];
+  allow_text: boolean;
+  timeout_s: number;
+}
+
+export type QuestionAnswer = { option_id: string; label: string } | { text: string };
+
+export interface QuestionRow {
+  id: string;
+  userId: string;
+  machineId: string;
+  input: QuestionInput;
+  status: 'pending' | 'answered' | 'cancelled' | 'expired';
+  createdAt: Date;
+  expiresAt: Date;
+  answeredAt: Date | null;
+  receivedAt: Date | null;
+  answer: QuestionAnswer | null;
+}
+
+export async function insertQuestion(db: Q, row: QuestionRow): Promise<void> {
+  await col(db, 'questions').insertOne({ _id: eventKey(row.userId, row.id), ...row }, S(db));
+}
+
+export async function getQuestion(
+  db: Q, userId: string, id: string, now: Date, machineId?: string,
+): Promise<QuestionRow | undefined> {
+  const filter = { _id: eventKey(userId, id), ...(machineId ? { machineId } : {}) };
+  await col(db, 'questions').updateOne(
+    { ...filter, status: 'pending', expiresAt: { $lte: now } },
+    { $set: { status: 'expired' } }, S(db),
+  );
+  return unpack<QuestionRow>(await col(db, 'questions').findOne(filter, S(db)));
+}
+
+export async function listPendingQuestions(db: Q, userId: string, now: Date): Promise<QuestionRow[]> {
+  await col(db, 'questions').updateMany(
+    { userId, status: 'pending', expiresAt: { $lte: now } },
+    { $set: { status: 'expired' } }, S(db),
+  );
+  return unpackAll<QuestionRow>(await col(db, 'questions')
+    .find({ userId, status: 'pending', expiresAt: { $gt: now } }, S(db))
+    .sort({ createdAt: -1 }).limit(50).toArray());
+}
+
+export async function answerQuestion(
+  db: Q, userId: string, id: string, answer: QuestionAnswer, now: Date,
+): Promise<QuestionRow | undefined> {
+  const doc = await col(db, 'questions').findOneAndUpdate(
+    { _id: eventKey(userId, id), status: 'pending', expiresAt: { $gt: now } },
+    { $set: { status: 'answered', answer, answeredAt: now } },
+    { returnDocument: 'after', ...S(db) },
+  );
+  return unpack<QuestionRow>(doc);
+}
+
+export async function cancelQuestion(
+  db: Q, userId: string, id: string, machineId: string, now: Date,
+): Promise<QuestionRow | undefined> {
+  await col(db, 'questions').updateOne(
+    { _id: eventKey(userId, id), machineId, status: 'pending', expiresAt: { $gt: now } },
+    { $set: { status: 'cancelled' } }, S(db),
+  );
+  return getQuestion(db, userId, id, now, machineId);
+}
+
+export async function receiveQuestion(
+  db: Q, userId: string, id: string, machineId: string, now: Date,
+): Promise<QuestionRow | undefined> {
+  const doc = await col(db, 'questions').findOneAndUpdate(
+    { _id: eventKey(userId, id), machineId, status: 'answered', receivedAt: null },
+    { $set: { receivedAt: now } }, { returnDocument: 'after', ...S(db) },
+  );
+  return unpack<QuestionRow>(doc);
+}
+
+export async function questionIsClosed(db: Q, userId: string, id: string, now: Date): Promise<boolean> {
+  const q = await getQuestion(db, userId, id, now);
+  return q !== undefined && q.status !== 'pending';
 }
 
 // ---------- signals ----------
@@ -958,7 +1028,6 @@ export async function loadRouteState(
   userId: string,
   agent: string,
   now: Date,
-  awayMaxHours: number,
 ): Promise<import('./routing/route.js').RouteState> {
   const [user, devices, group] = await Promise.all([
     getUser(db, userId),
@@ -974,7 +1043,6 @@ export async function loadRouteState(
     },
     activeDeviceIds: devices.map((d) => d.id),
     group: routeGroupFromRow(group),
-    awayMaxHours,
   };
 }
 

@@ -7,7 +7,7 @@ export function PlaceholderPage({ title }: { title: string }) {
         <h1>{title}</h1>
         <p>[Owner to review before launch]</p>
         <p className="muted small">
-          <Link to="/">Back to dashboard</Link>
+          <Link to="/">Back to Home</Link>
         </p>
       </section>
     </main>

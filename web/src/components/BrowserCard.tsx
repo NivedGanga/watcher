@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { useRefresh } from '../lib/useRefresh';
+import { PendingLabel, Skeleton } from './Skeleton';
 import {
   enablePushInThisBrowser,
   pushSupport,
@@ -8,21 +10,27 @@ import {
   type RegistrationResult,
 } from '../lib/push';
 
-export function BrowserCard() {
+export function BrowserCard({ onChange, registrationMissing = false }: { onChange?: () => void; registrationMissing?: boolean }) {
   const { getIdToken } = useAuth();
-  const [support] = useState<PushSupport>(() => pushSupport());
+  const [support, setSupport] = useState<PushSupport>(() => pushSupport());
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [permission, setPermission] = useState<string>(() =>
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
   );
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    thisBrowserDevice()
-      .then((c) => setDeviceId(c ? c.device_id : null))
-      .catch(() => setDeviceId(null));
+  const refresh = useCallback(async () => {
+    setSupport(pushSupport());
+    setPermission(typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
+    try {
+      const device = await thisBrowserDevice();
+      setDeviceId(device?.device_id ?? null);
+    } catch { setDeviceId(null); }
+    finally { setLoading(false); }
   }, []);
+  useRefresh(refresh, 15000);
 
   const enable = async () => {
     setBusy(true);
@@ -32,6 +40,7 @@ export function BrowserCard() {
     if (result.status === 'registered') {
       setDeviceId(result.deviceId);
       setPermission('granted');
+      onChange?.();
     } else if (result.status === 'permission-denied') {
       setPermission('denied');
     } else if (result.status === 'error') {
@@ -50,7 +59,7 @@ export function BrowserCard() {
   } else if (support === 'ios-standalone-required') {
     body = (
       <p>
-        On iPhone and iPad, push alerts require the app to be installed: open Tocsin in Safari,
+        On iPhone and iPad, push alerts require the app to be installed: open Snitch in Safari,
         tap Share, then <strong>Add to Home Screen</strong>, and open it from the home screen.
       </p>
     );
@@ -67,23 +76,23 @@ export function BrowserCard() {
         </p>
       </div>
     );
-  } else if (deviceId) {
+  } else if (deviceId && permission === 'granted' && !registrationMissing) {
     body = <p>This browser is registered for alerts. Push is active here.</p>;
   } else {
     body = (
       <div>
         <p>Get push alerts in this browser, even when the tab is closed.</p>
-        <button onClick={enable} disabled={busy}>
-          {busy ? 'Turning on…' : 'Turn on alerts in this browser'}
+        <button className="primary" onClick={enable} disabled={busy} aria-busy={busy}>
+          <PendingLabel pending={busy} label="Turning on…">Turn on alerts in this browser</PendingLabel>
         </button>
       </div>
     );
   }
 
   return (
-    <section className="card" aria-label="This browser">
-      <h2>This browser</h2>
-      {body}
+    <section className="card" aria-label="This browser" aria-busy={loading}>
+      <div className="section-heading"><h2>This browser</h2>{deviceId && permission === 'granted' && !registrationMissing && <span className="badge type-done">Registered</span>}</div>
+      {loading ? <Skeleton label="Checking this browser…" /> : body}
       {error && (
         <p role="alert" className="error">
           {error}

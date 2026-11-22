@@ -3,6 +3,7 @@ import type { ValidateFunction } from 'ajv';
 import eventSchema from '../../spec/schemas/event.schema.json' with { type: 'json' };
 import signalSchema from '../../spec/schemas/signal.schema.json' with { type: 'json' };
 import heartbeatSchema from '../../spec/schemas/heartbeat.schema.json' with { type: 'json' };
+import questionSchema from '../../spec/schemas/question.schema.json' with { type: 'json' };
 
 const ajv = new Ajv2020({ strict: false, allErrors: false });
 // The wire requirement (UTC ending in Z) is enforced by each schema's pattern;
@@ -12,6 +13,7 @@ ajv.addFormat('date-time', () => true);
 export const validateEvent: ValidateFunction = ajv.compile(eventSchema);
 export const validateSignal: ValidateFunction = ajv.compile(signalSchema);
 export const validateHeartbeat: ValidateFunction = ajv.compile(heartbeatSchema);
+export const validateQuestion: ValidateFunction = ajv.compile(questionSchema);
 
 export function firstError(validate: ValidateFunction): string {
   const err = validate.errors?.[0];

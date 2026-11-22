@@ -1,8 +1,53 @@
-# AgentWatch Protocol Specification
+# Snitch Protocol Specification
+
+Snitch was previously named AgentWatch. The rebrand keeps the
+`X-AgentWatch-Protocol` header and `aw_` machine-key format unchanged for
+interoperability. Browser storage IDs and existing deployment URLs also remain
+unchanged. The CLI accepts legacy `AGENTWATCH_` environment variables when the
+corresponding `SNITCH_` variable is unset and reuses existing AgentWatch config,
+data, and service paths when the Snitch equivalents do not exist. New installs
+use Snitch names. The `agentwatch` command remains an alias for `snitch`, and
+`snitch init` replaces legacy instruction markers in place.
 
 Protocol version: 1 (see [Versioning](#versioning) and [VERSIONING.md](VERSIONING.md)).
 
-AgentWatch is a public, hosted service. Users install the `agentwatch` CLI on
+## Mobile answers
+
+Structured mobile questions are an additive protocol-v1 feature, separate from
+notification-only `question` events. `POST /api/questions` atomically creates a
+question, a standard question event with the same UUID, and its routing jobs.
+Only UUID deduplication applies to these questions; identical prompts are distinct
+decisions. Existing event schemas and notification-only behavior are unchanged.
+
+Questions contain a redacted prompt (1–4000 Unicode code points), zero to eight
+options (unique IDs, labels of 1–200 code points), and `allow_text`. With no options,
+text must be allowed. Timeout defaults to 1800 seconds (maximum 86400). The server
+sets expiry on first acceptance; retries never extend it. Creation retries with
+different content conflict. Metadata privacy mode must reject mobile questions
+locally without transmitting their contents.
+
+States are `pending`, `answered`, `cancelled`, and `expired`. An open question
+expires at `expires_at`, including on reads and answer submissions. The first
+valid answer wins atomically; an identical answer retry succeeds and a different
+answer conflicts. A timely answer remains retrievable after expiry. An answer
+is either an option ID or text, never both. Choosing an option returns its stored
+label. Custom text is never interpreted as a shell command.
+
+Machine operations require the originating machine and user; mobile operations
+require the owning verified Firebase user. All question endpoints use protocol
+header 1 and `Cache-Control: no-store`. Records are retained for 30 days from
+creation and deleted with their account. Closed questions suppress outstanding
+notification retries and reminders. Output signals do not resolve structured
+questions. A retrieval acknowledgement records `received_at` and latency without
+logging answer contents; it does not prove that the model acted on the answer.
+
+The CLI polls at three-second intervals while waiting and persists the request
+before sending so `snitch wait <question_id>` can recover it. Expiry,
+cancellation, and failures are explicit unsuccessful results, never permission
+to proceed. Active local waiters suppress wrapper stall alerts; ordinary output
+cannot close their questions. Wrapper execution deadlines still apply.
+
+Snitch is a public, hosted service. Users install the `snitch` CLI on
 their computers, sign in through a browser, and receive alerts as web push
 notifications (on a phone or browser PWA) or by email. The CLI wraps an agent
 process, queues events locally, and sends them to the server. **All routing
@@ -78,8 +123,8 @@ are never routed to the user. (user-specified)
   (user-specified)
 - Wire schema: [schemas/signal.schema.json](schemas/signal.schema.json).
 - `output_seen` signals drive question-reminder cancellation (see
-  [Modifiers](#modifiers)). `input_resumed` signals drive auto-off (see
-  [Away flag and auto-off](#away-flag-and-auto-off)). (user-specified)
+  [Modifiers](#modifiers)). `input_resumed` signals are observations only and
+  never change the phone alert preference. (user-specified)
 
 ## Heartbeat
 
@@ -222,31 +267,22 @@ Bounds notification volume for chatty agents. (default, confirm)
 - An identical `id` is always a duplicate regardless of content.
   (user-specified — `id` is the idempotency key)
 
-## Away flag and auto-off
+## Phone alert preference
 
 - `notify_on_phone` (boolean) and `phone_alerts_since` (timestamp) are account
   state. Only the web app changes them (via `PUT /api/me/notifications`).
   (user-specified)
 - Every change — including a request that sets the same value — sends a
-  `state` message to all active devices. Server-side changes (auto-off, hard
-  cap) also send a `state` message. (second clause: default, confirm)
+  `state` message to all active devices. (user-specified)
 - Enabling sets `notify_on_phone = true` and `phone_alerts_since = now`.
   Disabling sets `notify_on_phone = false`; `phone_alerts_since` is retained.
-  `until` (returned by `GET /api/me` and sent in state messages) is
-  `phone_alerts_since + 8 hours` while the flag is on, and empty when off.
-  (default, confirm)
-- **Auto-off on return**: while the flag is true, an `input_resumed` signal
-  with `idle_seconds` ≥ 300 and `at` > `phone_alerts_since` turns the flag
-  off. Input without a prior idle period (`idle_seconds` < 300), or input
-  that predates `phone_alerts_since`, does nothing. (user-specified)
-
-## Hard cap
-
-- `notify_on_phone` turns off automatically at `phone_alerts_since + 8 hours`.
+- Once enabled, alerts stay enabled until the user explicitly disables them.
+  Computer activity, elapsed time, signals, and scheduler ticks never turn the
+  flag off. Event routing uses the stored preference without an expiry.
   (user-specified)
-- The hard cap is enforced on the next job tick after the deadline; events
-  received after the deadline are routed with the flag off.
-  (default, confirm)
+- The legacy `until` field is retained for compatibility: API responses return
+  `null` and state pushes return `""`, whether alerts are on or off. Clients must
+  display the boolean preference directly rather than infer it from `until`.
 
 ## Channels
 
@@ -259,8 +295,8 @@ Two delivery channels: web push and email. (user-specified)
   (`question`, `failed`, `timed_out`, `done`, `stalled`, `host_silent`,
   `grouped`, `group_closed`), `agent`, `host`, `summary`, `run_id`,
   `timestamp`. (user-specified)
-- State keys: `type="state"`, `on` (`"true"`/`"false"`), `until` (RFC 3339
-  timestamp, or `""` when the flag is off), `timestamp`. (user-specified)
+- State keys: `type="state"`, `on` (`"true"`/`"false"`), `until` (legacy field,
+  always `""`), `timestamp`. (user-specified)
 - Urgency is carried by the `Urgency` header in `webpush.headers`
   (RFC 8030; per the FCM HTTP v1 `WebpushConfig.headers` field): `"high"` for
   `failed`, `timed_out`, `question`, `host_silent`; `"normal"` for `done`,
@@ -268,7 +304,7 @@ Two delivery channels: web push and email. (user-specified)
   name verified against FCM docs)
 - TTL: 3600 seconds for alerts, 300 seconds for state. (user-specified)
 - **Email** is plain text. Subject:
-  `[agentwatch] {agent}: {event_type} on {host}`. The body contains the
+  `[snitch] {agent}: {event_type} on {host}`. The body contains the
   summary, `run_id`, timestamp, duration, and exit code. It never contains raw
   agent output. For `host_silent`: subject/body state
   `{host} has stopped reporting.` (user-specified)

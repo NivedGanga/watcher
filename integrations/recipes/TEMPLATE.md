@@ -20,7 +20,7 @@ alias, a service unit>`
 ## Wrap it
 
 ```sh
-agentwatch run --name <agent-name> -- <launch command>
+snitch run --name <agent-name> -- <launch command>
 ```
 
 `<any caveats: flags the agent needs to stay non-interactive or interactive,
@@ -36,7 +36,7 @@ Does it append or does a marker block fit its conventions?>`
 ## Install the instructions block
 
 ```sh
-# If the file already contains the agentwatch markers:
+# If the file already contains the snitch markers:
 python3 integrations/tools/sync_instructions.py --target <path>
 
 # If it does not (adds the block at the end):
@@ -54,15 +54,15 @@ started outside the wrapper, anything verified not to work>`
 ## Verify with a test run
 
 ```sh
-agentwatch run --name <agent-name> -- <launch command>
+snitch run --name <agent-name> -- <launch command>
 ```
 
 1. In the agent, ask it to do a task that ends on its own → expect a `done`
    alert.
-2. Have the agent run `agentwatch ask "Test question: pick A or B"` →
+2. Have the agent run `snitch ask "Test question: pick A or B"` →
    expect a `question` alert; answer it at the terminal.
 3. Kill the run (`Ctrl-C` or `kill <pid>`) → expect a `failed` alert.
-4. `agentwatch run` on a command that sleeps past the stall threshold →
+4. `snitch run` on a command that sleeps past the stall threshold →
    expect `stalled`.
 
 Expected events match `spec/fixtures/scenarios/`; the conformance harness

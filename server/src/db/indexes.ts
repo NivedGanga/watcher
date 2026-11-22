@@ -16,6 +16,7 @@ export const COLLECTIONS = [
   'machines',
   'device_authorizations',
   'events',
+  'questions',
   'signals',
   'deliveries',
   'groups',
@@ -34,6 +35,13 @@ export async function ensureIndexes(db: MongoDb): Promise<void> {
   }
 
   await Promise.all([
+    db.collection('questions').createIndex(
+      { userId: 1, status: 1, expiresAt: 1, createdAt: -1 },
+      { name: 'questions_pending' },
+    ),
+    db.collection('questions').createIndex(
+      { createdAt: 1 }, { name: 'questions_retention' },
+    ),
     db.collection('users').createIndex({ firebaseUid: 1 }, { unique: true, name: 'users_firebase_uid' }),
 
     db.collection('devices').createIndex(

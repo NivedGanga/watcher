@@ -9,16 +9,10 @@ import { aesGcmEncrypt, hmac, randomId, randomSecret } from '../lib/crypto.js';
 
 export const meRoutes = new Hono<{ Variables: Vars }>();
 
-const until = (user: repo.UserRow, awayMaxHours: number): string | null =>
-  user.notifyOnPhone && user.phoneAlertsSince
-    ? rfc3339(new Date(user.phoneAlertsSince.getTime() + awayMaxHours * 3_600_000))
-    : null;
-
 meRoutes.get('/api/me', firebaseAuth, requireVerified, async (c) => {
   const p = getPrincipal(c);
   if (p.kind !== 'user') return unauthorized(c);
   const db = getDb(c);
-  const config = getConfig(c);
   const user = (await repo.getUser(db, p.userId))!;
   const now = new Date();
   const [devices, machines] = await Promise.all([
@@ -28,7 +22,7 @@ meRoutes.get('/api/me', firebaseAuth, requireVerified, async (c) => {
   return c.json({
     notify_on_phone: user.notifyOnPhone,
     phone_alerts_since: user.phoneAlertsSince ? rfc3339(user.phoneAlertsSince) : null,
-    until: until(user, config.awayMaxHours),
+    until: null,
     email: user.email,
     active_device_count: devices.length,
     machine_count: machines.length,
@@ -43,7 +37,6 @@ meRoutes.put('/api/me/notifications', firebaseAuth, requireVerified, async (c) =
   if (!v.ok) return validationFailed(c, v.reason);
   const db = getDb(c);
   const deps = getDeps(c);
-  const config = getConfig(c);
   const now = new Date();
   await db.transaction(async (tx) => {
     const t = repo.asDb(tx);
@@ -58,7 +51,7 @@ meRoutes.put('/api/me/notifications', firebaseAuth, requireVerified, async (c) =
   return c.json({
     notify_on_phone: user.notifyOnPhone,
     phone_alerts_since: user.phoneAlertsSince ? rfc3339(user.phoneAlertsSince) : null,
-    until: until(user, config.awayMaxHours),
+    until: null,
   });
 });
 

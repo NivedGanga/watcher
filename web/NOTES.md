@@ -25,8 +25,8 @@ Last updated: 2026-10-25.
 - **404 for approve/deny covers unknown, expired, *and* already-decided codes**
   (per api.md), so the UI cannot distinguish "not found" from "expired". One
   message covers both.
-- **"Alerts on until HH:MM"** shows the `until` time in local time; when `until`
-  is absent/invalid the line reads "Alerts off".
+- **Phone alert status** displays the boolean preference directly: "Alerts on"
+  or "Alerts off". The legacy `until` field does not affect the switch or label.
 
 ## Verified against current docs
 
@@ -48,7 +48,8 @@ Last updated: 2026-10-25.
   install-promotion heuristics still use it, so `/firebase-messaging-sw.js`
   includes a **pass-through** `fetch` handler with no caching. Manifest
   requirements (`name`/`short_name`, `start_url`, `display`, 192 + 512 icons)
-  are met; `maskable` 512 included for Android.
+  are met. Separate `purpose: maskable` icons at 192 and 512 pixels let Android
+  fill launcher shapes with `#191C21` rather than wrapping a regular icon in white.
 - **Chrome for Android push.** Chrome uses FCM as its push service, so push
   requires Google Play services on the device. Battery-restricted Chrome can
   delay or drop delivery — covered in the README checklist. Web push needs a
@@ -89,13 +90,13 @@ Last updated: 2026-10-25.
 - **One source of push logic.** `src/shared/awsw.ts` is the single
   implementation of notification titles, the flag-state reducer, receipts, and
   the outbox. `scripts/build-sw.mjs` bundles it to `public/awsw.js` (IIFE,
-  `self.AgentWatchSW`) and injects `AGENTWATCH_API_BASE` + the Firebase config;
+  `self.SnitchSW`) and injects `SNITCH_API_BASE` + the Firebase config;
   `/firebase-messaging-sw.js` (static, unbundled) `importScripts`es it. The
   page and the tests import the same module directly — tests cover the shipped
   logic, not a copy.
 - **IndexedDB helper** is a ~60-line wrapper (`src/lib/kv.ts`) used by both the
   page and the SW — the "similar" option instead of idb-keyval, so the SW
-  needs no extra scripts. One DB (`agentwatch`/`kv`) holds device credentials,
+  needs no extra scripts. One DB (`agentwatch`/`kv`, retained for upgrade compatibility) holds device credentials,
   the receipt outbox, flag state, and the seen-ping timestamp.
 - **Device secret in IndexedDB** — see `docs/security.md`. Any script on this
   origin could read it; that is why there are no third-party scripts beyond
@@ -108,9 +109,16 @@ Last updated: 2026-10-25.
 - **`?alert=<event_id>`** opened by a notification click with no live window
   shows a notice, not alert details — the recent-alerts list is session
   memory only, per spec.
-- **Icons are rasterized from the logo mark** (`public/icons/logo.svg` is the
-  source of truth; `scripts/generate-icons.mjs` re-renders the PNGs via SDFs,
-  zero deps — `npm run icons`).
+- **Brand assets:** `public/icons/snitch-mark.svg` is the supplied mark, used
+  for the favicon and app icons. `snitch-wordmark.svg` is the supplied full
+  wordmark, used in the app header, loading shell, and sign-in page. Its white
+  paths render directly on dark surfaces. `npm run icons` rasterizes the
+  mark with resvg at 44% height and verifies every foreground pixel fits inside
+  the central safe circle. Regular icons and the favicon are transparent;
+  `?v=transparent-p44` refreshes cached splash artwork. Apple touch and dedicated
+  `snitch-icon-maskable-*` icons retain the opaque `#191C21` launcher background.
+  The manifest's splash background and theme color also use `#191C21`, avoiding
+  a visible square if a browser chooses the opaque icon for launch.
 - **No Playwright smoke test** (optional per brief); coverage is Vitest + RTL.
 
 ## Env/build

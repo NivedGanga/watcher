@@ -1,6 +1,6 @@
-// AgentWatch push-handling logic, shared between the service worker and the
+// Snitch push-handling logic, shared between the service worker and the
 // page. scripts/build-sw.mjs bundles this file into public/awsw.js (an IIFE
-// exposing `AgentWatchSW`) which /firebase-messaging-sw.js loads with
+// exposing `SnitchSW`) which /firebase-messaging-sw.js loads with
 // importScripts. The page imports the same functions directly.
 //
 // Never log payload contents, delivery ids, or credentials.
@@ -272,6 +272,7 @@ export async function handleNotificationClick(
   const list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
   const target = list.find((c) => c.url?.startsWith(selfLocationOrigin())) ?? list[0];
   if (target) {
+    // Keep this ID compatible with app windows open before the rebrand.
     target.postMessage({ kind: 'agentwatch-alert-click', alert: data ?? null, event_id: eventId });
     await target.focus();
     return;

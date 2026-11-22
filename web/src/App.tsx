@@ -6,33 +6,30 @@ import { SignIn } from './components/SignIn';
 import { DashboardPage } from './pages/DashboardPage';
 import { ApprovalPage } from './pages/ApprovalPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import { NotificationNavigation } from './components/NotificationNavigation';
+import { AppSkeleton } from './components/Skeleton';
 
 function Root() {
   const { user, loading } = useAuth();
-  if (loading) {
-    return (
-      <main className="center">
-        <p>Loading…</p>
-      </main>
-    );
-  }
-  return user ? <DashboardPage /> : <SignIn />;
+  if (loading) return <AppSkeleton />;
+  return user ? <AlertsProvider key={user.uid}><DashboardPage /></AlertsProvider> : <SignIn />;
 }
 
 export default function App() {
   return (
     <BrowserRouter>
+      <NotificationNavigation />
       <AuthProvider>
         <ApiProvider>
-          <AlertsProvider>
-            <Routes>
-              <Route path="/" element={<Root />} />
-              <Route path="/device" element={<ApprovalPage />} />
-              <Route path="/connect" element={<ApprovalPage />} />
-              <Route path="/privacy" element={<PlaceholderPage title="Privacy" />} />
-              <Route path="/terms" element={<PlaceholderPage title="Terms" />} />
-            </Routes>
-          </AlertsProvider>
+          <Routes>
+            <Route path="/" element={<Root />} />
+            <Route path="/history" element={<Root />} />
+            <Route path="/settings" element={<Root />} />
+            <Route path="/device" element={<ApprovalPage />} />
+            <Route path="/connect" element={<ApprovalPage />} />
+            <Route path="/privacy" element={<PlaceholderPage title="Privacy" />} />
+            <Route path="/terms" element={<PlaceholderPage title="Terms" />} />
+          </Routes>
         </ApiProvider>
       </AuthProvider>
     </BrowserRouter>

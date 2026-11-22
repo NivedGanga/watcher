@@ -6,7 +6,7 @@ export default defineConfig({
     globalSetup: './tests/global-setup.ts',
     testTimeout: 30000,
     env: {
-      DATABASE_URL: 'mongodb://localhost:27017/agentwatch_test?replicaSet=rs0&directConnection=true',
+      DATABASE_URL: 'mongodb://localhost:27017/snitch_test?replicaSet=rs0&directConnection=true',
     },
   },
 });

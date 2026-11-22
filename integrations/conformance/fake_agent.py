@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Fake agent that replays a spec scenario under ``agentwatch run``.
+"""Fake agent that replays a spec scenario under ``snitch run``.
 
 Two modes:
 
 - ``observe`` (path A): does exactly what the scenario's step vocabulary
   says — prints, sleeps, prints a question prompt and blocks on stdin,
-  hangs, exits. Emits no agentwatch calls; the wrapper alone reports.
+  hangs, exits. Emits no snitch calls; the wrapper alone reports.
 - ``instrumented`` (path B): same, except a ``question`` step also calls
-  ``agentwatch ask "<prompt>"`` before blocking on stdin, and an
-  ``exit 0`` step calls ``agentwatch done "<summary>"`` first when the
+  ``snitch ask "<prompt>"`` before blocking on stdin, and an
+  ``exit 0`` step calls ``snitch done "<summary>"`` first when the
   scenario expects a ``done`` event.
 
 Timing: every ``delay_s``/``sleep_s``/``answer_delay_s`` is multiplied by
 ``--scale`` so runs stay short while preserving ordering and the
 stall/timeout margins.
 
-The agentwatch command for nested calls comes from ``AGENTWATCH_CMD``
-(whitespace-split, e.g. ``python3 -m agentwatch``); default ``agentwatch``.
+The snitch command for nested calls comes from ``SNITCH_CMD``
+(whitespace-split, e.g. ``python3 -m snitch``); default ``snitch``.
 """
 
 from __future__ import annotations
@@ -30,14 +30,14 @@ import sys
 import time
 from pathlib import Path
 
-AGENTWATCH = shlex.split(os.environ.get("AGENTWATCH_CMD", "agentwatch"))
+SNITCH = shlex.split(os.environ.get("SNITCH_CMD", "snitch"))
 
 
-def agentwatch(*args: str) -> None:
-    """Call the agentwatch CLI; tolerate failure (instructions contract)."""
+def snitch(*args: str) -> None:
+    """Call the snitch CLI; tolerate failure (instructions contract)."""
     try:
         subprocess.run(
-            AGENTWATCH + list(args), timeout=15, check=False,
+            SNITCH + list(args), timeout=15, check=False,
             stdin=subprocess.DEVNULL,
         )
     except (OSError, subprocess.SubprocessError):
@@ -76,7 +76,7 @@ def main() -> int:
             time.sleep(step["sleep_s"] * scale)
         elif "question" in step:
             if args.mode == "instrumented":
-                agentwatch("ask", step["question"])
+                snitch("ask", step["question"])
             print(step["question"], flush=True)
             wait_for_answer()
         elif "hang" in step:
@@ -90,7 +90,7 @@ def main() -> int:
         elif "exit" in step:
             code = step["exit"]
             if args.mode == "instrumented" and code == 0 and expects_done:
-                agentwatch("done", f"{scenario['name']} complete")
+                snitch("done", f"{scenario['name']} complete")
             return code
     return 0
 

@@ -288,7 +288,7 @@ describe('account endpoints', () => {
     const res = await get('/api/me', authHeaders(u.token));
     const body = (await res.json()) as any;
     expect(body.notify_on_phone).toBe(true);
-    expect(body.until).toBe('2026-01-01T18:00:00Z');
+    expect(body.until).toBeNull();
     expect(body.email).toBe('me@x.com');
     expect(body.active_device_count).toBe(1);
     expect(body.machine_count).toBe(1);
@@ -301,10 +301,12 @@ describe('account endpoints', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as any;
     expect(body.notify_on_phone).toBe(true);
+    expect(body.until).toBeNull();
     await tick();
     const stateMsgs = deps.push.sent.filter((m) => m.data['type'] === 'state');
     expect(stateMsgs.length).toBe(1);
     expect(stateMsgs[0]!.data['on']).toBe('true');
+    expect(stateMsgs[0]!.data['until']).toBe('');
     expect(stateMsgs[0]!.headers['TTL']).toBe('300');
     // same-value call emits another state message
     await put('/api/me/notifications', { enabled: true }, authHeaders(u.token));
@@ -434,7 +436,7 @@ describe('receipt fallback and reminders', () => {
     const t1 = new Date(Date.now() + 121_000);
     await tick(t1);
     expect(deps.email.sent.length).toBe(1);
-    expect(deps.email.sent[0]!.subject).toContain('[agentwatch] agent-a: done on workstation');
+    expect(deps.email.sent[0]!.subject).toContain('[snitch] agent-a: done on workstation');
   });
 
   it('receipt → no fallback email', async () => {
@@ -484,10 +486,10 @@ describe('receipt fallback and reminders', () => {
   });
 });
 
-// ---------- signals & auto-off ----------
+// ---------- signals preserve the phone preference ----------
 
-describe('signals and auto-off', () => {
-  it('idle below threshold does nothing; at threshold turns flag off', async () => {
+describe('signals and phone alerts', () => {
+  it('returning to the computer never changes the phone preference', async () => {
     const u = await seedUser({ email: 'ao@x.com', notifyOnPhone: true, phoneAlertsSince: new Date(Date.now() - 3600_000) });
     const m = await seedMachine(u.userId);
     const d = await seedDevice(u.userId);
@@ -500,9 +502,10 @@ describe('signals and auto-off', () => {
     await sig(299);
     expect((await repo.getUser(db, u.userId))!.notifyOnPhone).toBe(true);
     await sig(300);
-    expect((await repo.getUser(db, u.userId))!.notifyOnPhone).toBe(false);
+    await sig(3600);
+    expect((await repo.getUser(db, u.userId))!.notifyOnPhone).toBe(true);
     await tick();
-    expect(deps.push.sent.some((p) => p.data['type'] === 'state' && p.data['on'] === 'false')).toBe(true);
+    expect(deps.push.sent.filter((p) => p.data['type'] === 'state')).toEqual([]);
   });
 
   it('input predating phone_alerts_since does nothing', async () => {
@@ -556,15 +559,34 @@ describe('heartbeat and silence', () => {
   });
 });
 
-// ---------- hard cap ----------
+// ---------- persistent phone preference ----------
 
-describe('hard cap', () => {
-  it('turns the flag off at AWAY_MAX_HOURS and sends state push', async () => {
+describe('persistent phone alerts', () => {
+  it('keeps the flag on after eight hours without emitting an off state', async () => {
     const u = await seedUser({ email: 'hc@x.com', notifyOnPhone: true, phoneAlertsSince: new Date(Date.now() - 9 * 3600_000) });
     const d = await seedDevice(u.userId);
     await tick();
+    expect((await repo.getUser(db, u.userId))!.notifyOnPhone).toBe(true);
+    expect(deps.push.sent.filter((p) => p.data['type'] === 'state')).toEqual([]);
+  });
+
+  it('still routes alerts days after enabling, and stops only on an explicit disable', async () => {
+    const u = await seedUser({ email: 'persistent@x.com', notifyOnPhone: true,
+      phoneAlertsSince: new Date(Date.now() - 30 * 86400_000) });
+    const m = await seedMachine(u.userId);
+    await seedDevice(u.userId);
+    await postEvents(m.key, [makeEvent({ type: 'failed', run_id: 'while-on', summary: 'First failure' })]);
+    await tick();
+    expect(deps.push.sent.filter((p) => p.data['type'] === 'alert')).toHaveLength(1);
+    expect((await repo.getUser(db, u.userId))!.notifyOnPhone).toBe(true);
+    const disabled = await put('/api/me/notifications', { enabled: false }, authHeaders(u.token));
+    expect(((await disabled.json()) as any).notify_on_phone).toBe(false);
+    await tick();
+    expect(deps.push.sent.some((p) => p.data['type'] === 'state' && p.data['on'] === 'false' && p.data['until'] === '')).toBe(true);
+    await postEvents(m.key, [makeEvent({ type: 'failed', run_id: 'while-off', summary: 'Second failure' })]);
+    await tick();
+    expect(deps.push.sent.filter((p) => p.data['type'] === 'alert')).toHaveLength(1);
     expect((await repo.getUser(db, u.userId))!.notifyOnPhone).toBe(false);
-    expect(deps.push.sent.some((p) => p.data['type'] === 'state' && p.data['on'] === 'false')).toBe(true);
   });
 });
 

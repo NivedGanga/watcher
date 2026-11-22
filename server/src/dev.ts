@@ -26,4 +26,4 @@ const app = createApp({
 
 const port = Number(process.env.PORT ?? 3000);
 serve({ fetch: app.fetch, port });
-log.info('agentwatch api listening', { port });
+log.info('snitch api listening', { port });

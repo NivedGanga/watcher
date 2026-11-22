@@ -14,7 +14,7 @@ issue.
 ## Scope
 
 - The hosted service API and routing logic (`server/`)
-- The `agentwatch` CLI (`cli/`), including local event storage and credential
+- The `snitch` CLI (`cli/`), including local event storage and credential
   handling (`machine.key`, device secrets)
 - The enrollment device flow and push-device credential handling
 
@@ -26,4 +26,4 @@ issue.
   fixes are reflected in `spec/` with a version decision per
   [`spec/VERSIONING.md`](spec/VERSIONING.md).
 
-Thank you for helping keep AgentWatch users safe.
+Thank you for helping keep Snitch users safe.

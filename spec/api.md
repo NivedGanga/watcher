@@ -1,4 +1,4 @@
-# AgentWatch API
+# Snitch API
 
 Base: `https://<host>/api`. All request and response bodies are JSON
 (`Content-Type: application/json`) unless noted. Timestamps are RFC 3339 UTC
@@ -57,14 +57,14 @@ Returns account state.
   {
     "notify_on_phone": true,
     "phone_alerts_since": "2026-01-01T08:00:00Z",
-    "until": "2026-01-01T16:00:00Z",
+    "until": null,
     "email": "user@example.com",
     "active_device_count": 2,
     "machine_count": 3
   }
   ```
-  `until` = `phone_alerts_since + 8 hours` while the flag is on; `null` when
-  off or when `phone_alerts_since` is unset.
+  `until` is a legacy field and is always `null`. Alerts stay enabled until
+  explicitly disabled by the user; computer activity and time do not disable them.
 - **Errors:** `401 unauthorized`, `403 email_not_verified`.
 
 ### `PUT /api/me/notifications`
@@ -75,7 +75,7 @@ Sets the away flag.
 - Enabling sets `notify_on_phone = true`, `phone_alerts_since = now`.
   Disabling sets `notify_on_phone = false`. Every call — including one with
   the current value — pushes a `state` message to all active devices.
-- **Response `200`:** `{"notify_on_phone": true, "phone_alerts_since": "...", "until": "..."}`.
+- **Response `200`:** `{"notify_on_phone": true, "phone_alerts_since": "...", "until": null}`.
 - **Errors:** `400 validation_failed`, `401`, `403 email_not_verified`.
 
 ### `DELETE /api/me`
@@ -285,10 +285,47 @@ The machine removes itself and invalidates its key.
 ### `POST /api/jobs/tick`
 
 Drives scheduled work: the 15-minute silence detector, the 2-minute email
-fallback, question reminders, grouping window close-out, auto-off, and the
-8-hour hard cap. **Internal — not part of the public protocol.**
+fallback, question reminders, and grouping window close-out. It never changes
+the phone alert preference. **Internal — not part of the public protocol.**
 
 - **Auth:** `Authorization: Bearer ${CRON_SECRET}`.
 - **Request:** `{}`.
 - **Response `200`:** `{"ok": true}`.
 - **Errors:** `401 unauthorized`.
+# Mobile question endpoints (protocol v1)
+
+All responses below have `Cache-Control: no-store`. The machine endpoints use
+the existing machine Bearer key; `/api/me/questions` endpoints use a verified
+Firebase ID token. Unknown/cross-owner IDs return 404.
+
+`POST /api/questions` accepts exactly:
+```json
+{"id":"<UUID v4>","agent":"agent","run_id":"run-id","host":"computer","prompt":"Which database?","options":[{"id":"1","label":"SQLite"}],"allow_text":true,"timeout_s":1800}
+```
+`agent`, `run_id`, and `host` use existing event length limits. Option IDs are
+1–64 ASCII letters, digits, underscores or hyphens and must be unique. Prompt,
+labels and answers use the limits in SPEC.md. `timeout_s` is an integer 1–86400.
+Returns 201 on creation, 200 on an identical retry, 409 on conflicting reuse of
+an ID (including an existing legacy event). Creation is limited to 60 requests
+per machine per minute; 429 includes `Retry-After`.
+
+`GET /api/questions/:id` returns a question to its originating machine.
+`POST /api/questions/:id/cancel` cancels only pending questions, idempotently;
+answered questions conflict. `POST /api/questions/:id/received` acknowledges an
+answered question, idempotently; other states conflict. Both take `{}` and return
+the updated question.
+
+`GET /api/me/questions` returns `{"questions":[...]}` containing up to 50 pending
+questions, newest first. `GET /api/me/questions/:id` returns any retained state.
+`POST /api/me/questions/:id/answer` accepts exactly `{"option_id":"1"}` or
+`{"text":"Use the existing database"}`. Returns 200 for the accepted answer or
+an identical retry; 409 `question_closed` for a conflicting or late submission;
+400 `validation_failed` for invalid options, disabled text, or malformed input.
+
+Question responses have this shape (timestamps are UTC RFC3339):
+```json
+{"question_id":"<UUID>","agent":"agent","host":"computer","run_id":"run-id","prompt":"Which database?","options":[{"id":"1","label":"SQLite"}],"allow_text":true,"status":"answered","created_at":"2026-11-01T00:00:00.000Z","expires_at":"2026-11-01T00:30:00.000Z","answered_at":"2026-11-01T00:01:00.000Z","received_at":null,"answer":{"option_id":"1","label":"SQLite"}}
+```
+`answer`, `answered_at`, and `received_at` are null until set. A text answer is
+`{"text":"..."}`. Answers are immutable. These endpoints do not grant native
+harness tool permissions and do not inject input into terminals.

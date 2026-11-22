@@ -29,6 +29,15 @@ export function missingVars(env: Record<string, string | undefined>): EnvName[] 
   return REQUIRED_ENV.filter((name) => !env[name]);
 }
 
+export function validateProductionApi(apiBaseUrl: string, policy: string): void {
+  const api = new URL(apiBaseUrl);
+  const connectSources = policy.split(';').map((part) => part.trim())
+    .find((part) => part.startsWith('connect-src '))?.split(/\s+/).slice(1) ?? [];
+  if (api.protocol !== 'https:' || !connectSources.includes(api.origin)) {
+    throw new Error('Production VITE_API_BASE_URL must use HTTPS and match an explicit connect-src origin in web/vercel.json. Local development API URLs cannot be deployed.');
+  }
+}
+
 export function loadConfig(env: Record<string, string | undefined>): AppConfig {
   const missing = missingVars(env);
   if (missing.length > 0) {

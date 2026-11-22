@@ -40,8 +40,11 @@ describe('api client', () => {
     await api.approveDevice('XKCD-9W2P');
     await api.denyDevice('XKCD-9W2P');
     await api.deleteMe();
+    await api.questions();
+    await api.question('question-1');
+    await api.answerQuestion('question-1', { option_id: '1' });
 
-    expect(f).toHaveBeenCalledTimes(10);
+    expect(f).toHaveBeenCalledTimes(13);
     for (const call of f.mock.calls) {
       const headers = (call[1] as RequestInit).headers as Record<string, string>;
       expect(headers['X-AgentWatch-Protocol']).toBe('1');

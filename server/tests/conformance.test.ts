@@ -3,9 +3,7 @@ import cases from '../spec/routing-cases.json';
 import {
   route,
   tableRouteForClose,
-  shouldAutoOff,
   isSilent,
-  hardCapExceeded,
   isDeviceActive,
   type RouteEvent,
   type RoutePlan,
@@ -15,11 +13,10 @@ import {
  * In-memory conformance harness for spec/routing-cases.json.
  * Mirrors the server: the same pure route() function, the same job semantics
  * (fallback check at push+120s, reminder at question+600s, group close at
- * window+60s), the same flag/auto-off/silence rules.
+ * window+60s), the same user-controlled phone preference and silence rules.
  */
 
 const T = (s: string) => new Date(s).getTime();
-const AWAY_MAX_HOURS = 8;
 
 interface SimDevice {
   id: string;
@@ -122,7 +119,6 @@ class Sim {
       account: this.account,
       activeDeviceIds: this.activeDeviceIds(),
       group: g && !g.closed ? { windowStart: g.windowStart, count: g.count, suppressed: g.suppressed } : null,
-      awayMaxHours: AWAY_MAX_HOURS,
     };
   }
 
@@ -295,20 +291,8 @@ class Sim {
   }
 
   feedSignal(raw: any) {
-    const s = { kind: raw.kind, runId: raw.run_id ?? null, at: T(raw.at), idleSeconds: raw.idle_seconds };
+    const s = { kind: raw.kind, runId: raw.run_id ?? null, at: T(raw.at) };
     this.signals.push({ kind: s.kind, runId: s.runId, at: s.at });
-    if (s.kind === 'input_resumed') {
-      const off = shouldAutoOff(
-        this.account,
-        { at: s.at, idleSeconds: s.idleSeconds ?? 0 },
-        300,
-      );
-      if (off) {
-        this.account.notifyOnPhone = false;
-        const n = this.activeDeviceIds().length;
-        if (n > 0) this.statePushes.push({ on: 'false', deliveries: n });
-      }
-    }
   }
 
   silenceCheck() {
@@ -327,7 +311,7 @@ class Sim {
         id: 'hs1',
         type: 'host_silent',
         runId: 'none',
-        agent: 'agentwatch',
+        agent: 'snitch',
         summary: `${m.id} has stopped reporting.`,
         timestamp: this.now,
         emailAllowed: true,
@@ -346,7 +330,7 @@ class Sim {
           emailAllowed: true,
           eventTimestamp: ev.timestamp,
         },
-        this.routeState('agentwatch'),
+        this.routeState('snitch'),
       );
       this.applyPlan(ev, plan, false);
     }
@@ -354,11 +338,6 @@ class Sim {
 
   tick() {
     this.silenceCheck();
-    if (hardCapExceeded(this.account, this.now, AWAY_MAX_HOURS)) {
-      this.account.notifyOnPhone = false;
-      const n = this.activeDeviceIds().length;
-      if (n > 0) this.statePushes.push({ on: 'false', deliveries: n });
-    }
     this.runJobs(this.now);
   }
 }

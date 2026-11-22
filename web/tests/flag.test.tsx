@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError, type UserApi } from '../src/lib/api';
 import { NotificationsSection } from '../src/components/NotificationsSection';
@@ -13,7 +13,7 @@ vi.mock('../src/lib/ApiContext', () => ({
   useApi: () => mockApi as unknown as UserApi,
 }));
 
-function meOn(on: boolean, until: string | null = '2026-01-01T18:00:00Z') {
+function meOn(on: boolean, until: string | null = null) {
   return {
     notify_on_phone: on,
     phone_alerts_since: on ? '2026-01-01T10:00:00Z' : null,
@@ -25,10 +25,26 @@ function meOn(on: boolean, until: string | null = '2026-01-01T18:00:00Z') {
 }
 
 describe('phone alerts switch', () => {
+  it('does not let a stale background refresh overwrite a successful toggle', async () => {
+    mockApi.me.mockResolvedValue(meOn(false));
+    mockApi.setNotifications.mockResolvedValue({ notify_on_phone: true });
+    render(<NotificationsSection />);
+    const sw = screen.getByRole('switch');
+    await waitFor(() => expect(sw).toBeEnabled());
+    let finishRefresh!: (value: ReturnType<typeof meOn>) => void;
+    mockApi.me.mockImplementationOnce(() => new Promise((resolve) => { finishRefresh = resolve; }));
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    await userEvent.click(sw);
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'));
+    await act(async () => { finishRefresh(meOn(false)); });
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+  });
   it('loads and shows the server state', async () => {
     mockApi.me.mockResolvedValue(meOn(false));
     render(<NotificationsSection />);
-    expect(await screen.findByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    const sw = screen.getByRole('switch');
+    await waitFor(() => expect(sw).toBeEnabled());
+    expect(sw).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByTestId('alert-status')).toHaveTextContent('Alerts off');
   });
 
@@ -37,7 +53,7 @@ describe('phone alerts switch', () => {
     mockApi.setNotifications.mockResolvedValue({
       notify_on_phone: true,
       phone_alerts_since: '2026-01-01T10:00:00Z',
-      until: '2026-01-01T18:00:00Z',
+      until: null,
     });
     render(<NotificationsSection />);
     const sw = await screen.findByRole('switch');
@@ -45,7 +61,28 @@ describe('phone alerts switch', () => {
     await userEvent.click(sw);
     expect(mockApi.setNotifications).toHaveBeenCalledWith(true);
     await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'));
-    expect(screen.getByTestId('alert-status')).toHaveTextContent(/Alerts on until \d{2}:\d{2}/);
+    expect(screen.getByTestId('alert-status')).toHaveTextContent(/^Alerts on$/);
+  });
+
+  it.each([null, '2026-01-01T18:00:00Z', 'invalid'])('keeps enabled alerts on regardless of the legacy expiry %s', async (until) => {
+    mockApi.me.mockResolvedValue(meOn(true, until));
+    render(<NotificationsSection />);
+    const sw = await screen.findByRole('switch');
+    await waitFor(() => expect(sw).toBeEnabled());
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('alert-status')).toHaveTextContent(/^Alerts on$/);
+  });
+
+  it('turns off only when the user explicitly disables it', async () => {
+    mockApi.me.mockResolvedValue(meOn(true));
+    mockApi.setNotifications.mockResolvedValue({ notify_on_phone: false, phone_alerts_since: '2026-01-01T10:00:00Z', until: null });
+    render(<NotificationsSection />);
+    const sw = await screen.findByRole('switch');
+    await waitFor(() => expect(sw).toBeEnabled());
+    await userEvent.click(sw);
+    expect(mockApi.setNotifications).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'));
+    expect(screen.getByTestId('alert-status')).toHaveTextContent('Alerts off');
   });
 
   it('keeps the server value and shows the error category after a failed PUT', async () => {

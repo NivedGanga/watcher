@@ -5,6 +5,7 @@ import { useApi } from '../lib/ApiContext';
 import { ApiError, type PendingDevice } from '../lib/api';
 import { formatUserCode, normalizeUserCode } from '../lib/usercode';
 import { SignIn } from '../components/SignIn';
+import { PendingLabel, Skeleton } from '../components/Skeleton';
 
 type Stage =
   | { kind: 'entry' }
@@ -26,7 +27,7 @@ export function ApprovalPage() {
   const [params] = useSearchParams();
   const [code, setCode] = useState(() => formatUserCode(params.get('user_code') ?? ''));
   const [stage, setStage] = useState<Stage>({ kind: 'entry' });
-  const [acting, setActing] = useState(false);
+  const [acting, setActing] = useState<'approve' | 'deny' | null>(null);
 
   const normalized = normalizeUserCode(code);
   // Codes are sent to the API in the canonical XXXX-XXXX form.
@@ -63,7 +64,7 @@ export function ApprovalPage() {
   }, [user]);
 
   const decide = async (approve: boolean) => {
-    setActing(true);
+    setActing(approve ? 'approve' : 'deny');
     try {
       if (approve) {
         await api.approveDevice(apiCode);
@@ -79,14 +80,14 @@ export function ApprovalPage() {
         setStage({ kind: 'error', message: e instanceof ApiError ? e.code : 'network_error' });
       }
     } finally {
-      setActing(false);
+      setActing(null);
     }
   };
 
   if (loading) {
     return (
       <main className="center">
-        <p>Loading…</p>
+        <section className="card approve" aria-busy="true"><h1>Connect a computer</h1><Skeleton label="Checking sign-in…" variant="approval" /></section>
       </main>
     );
   }
@@ -104,6 +105,7 @@ export function ApprovalPage() {
 
         {stage.kind === 'entry' || stage.kind === 'loading' ? (
           <form
+            aria-busy={stage.kind === 'loading'}
             onSubmit={(e) => {
               e.preventDefault();
               lookup(code);
@@ -118,12 +120,15 @@ export function ApprovalPage() {
               autoComplete="off"
               inputMode="text"
               maxLength={9}
+              disabled={stage.kind === 'loading'}
             />
-            <button type="submit" disabled={normalized.length !== 8 || stage.kind === 'loading'}>
-              {stage.kind === 'loading' ? 'Looking up…' : 'Look up'}
+            <button className="primary" type="submit" disabled={normalized.length !== 8 || stage.kind === 'loading'} aria-busy={stage.kind === 'loading'}>
+              <PendingLabel pending={stage.kind === 'loading'} label="Looking up…">Look up</PendingLabel>
             </button>
           </form>
         ) : null}
+
+        {stage.kind === 'loading' && <Skeleton label="Loading computer details…" variant="approval" />}
 
         {stage.kind === 'found' && (
           <div>
@@ -136,14 +141,14 @@ export function ApprovalPage() {
               <dd>{fmtTime(stage.pending.expires_at)}</dd>
             </dl>
             <p className="warning" role="alert">
-              Only approve if you just ran <code>agentwatch login</code> on this computer.
+              Only approve if you just ran <code>snitch login</code> on this computer.
             </p>
             <div className="row gap">
-              <button onClick={() => decide(true)} disabled={acting}>
-                {acting ? 'Working…' : 'Approve'}
+              <button className="primary" onClick={() => decide(true)} disabled={acting !== null} aria-busy={acting === 'approve'}>
+                <PendingLabel pending={acting === 'approve'} label="Approving…">Approve</PendingLabel>
               </button>
-              <button onClick={() => decide(false)} disabled={acting} className="danger">
-                Deny
+              <button onClick={() => decide(false)} disabled={acting !== null} className="danger" aria-busy={acting === 'deny'}>
+                <PendingLabel pending={acting === 'deny'} label="Denying…">Deny</PendingLabel>
               </button>
             </div>
           </div>
@@ -151,7 +156,7 @@ export function ApprovalPage() {
 
         {stage.kind === 'approved' && (
           <p role="status" className="ok">
-            Computer connected. You can close this page.
+            Computer connected. Continue to Home to finish setup or view your inbox.
           </p>
         )}
         {stage.kind === 'denied' && (
@@ -160,7 +165,7 @@ export function ApprovalPage() {
         {stage.kind === 'not-found' && (
           <p role="alert" className="error">
             This code wasn&apos;t found — it has expired or was already used. Run{' '}
-            <code>agentwatch login</code> again for a new code.
+            <code>snitch login</code> again for a new code.
           </p>
         )}
         {stage.kind === 'error' && (
@@ -170,7 +175,7 @@ export function ApprovalPage() {
         )}
 
         <p className="muted small">
-          <Link to="/">Back to dashboard</Link>
+          <Link className={stage.kind === 'approved' ? 'button primary' : undefined} to="/">{stage.kind === 'approved' ? 'Continue to Home' : 'Back to Home'}</Link>
         </p>
       </section>
     </main>

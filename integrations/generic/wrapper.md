@@ -1,26 +1,26 @@
-# Wrapping a command: `agentwatch run`
+# Wrapping a command: `snitch run`
 
 The lowest-effort integration. No changes to the agent.
 
 ```sh
-agentwatch run --name <agent-name> -- <command> [args...]
+snitch run --name <agent-name> -- <command> [args...]
 ```
 
-The CLI starts `<command>` under a pseudo-terminal (pty), watches its
-output and its process, and reports events to the AgentWatch server. It
+On macOS and Linux, the CLI starts `<command>` under a pseudo-terminal (pty), watches its
+output and its process, and reports events to the Snitch server. It
 works with anything that runs in a shell: an agent binary, a shell script,
-`python3 agent.py`, a `make` target. `agentwatch run` exits with the
+`python3 agent.py`, a `make` target. `snitch run` exits with the
 child's exit code, so wrapped commands still compose in scripts.
 
 Environment variables the wrapper sets for the child:
 
 | Variable | Value |
 |---|---|
-| `AGENTWATCH_RUN_ID` | A UUID identifying this run; matches `run_id` on every event the run produces. Nested `agentwatch` calls (see the instructions block) use it to attach events to the run. |
-| `AGENTWATCH_AGENT` | The agent name the run is registered under; matches `agent` on every event. |
+| `SNITCH_RUN_ID` | A UUID identifying this run; matches `run_id` on every event the run produces. Nested `snitch` calls (see the instructions block) use it to attach events to the run. |
+| `SNITCH_AGENT` | The agent name the run is registered under; matches `agent` on every event. |
 
-The child also inherits the caller's full environment, so `agentwatch ask`
-and `agentwatch done` invoked anywhere inside the run attribute themselves
+The child also inherits the caller's full environment, so `snitch ask`
+and `snitch done` invoked anywhere inside the run attribute themselves
 correctly.
 
 ## What each exit path produces
@@ -55,6 +55,10 @@ agent is clearly working again.
 Data that never reaches the pty does not count: files written to disk,
 network traffic, silent computation.
 
+On Windows, Snitch inherits stdin and captures merged stdout and stderr
+through a pipe. Run full-screen agents directly in Windows Terminal and use
+`snitch ask` and `snitch done` for notifications.
+
 ## Interactive programs under the pty
 
 The child sees a real terminal (`isatty()` is true), so agents behave as
@@ -68,7 +72,7 @@ When the agent prints a prompt and blocks on input — "Deploy to
 production? [y/N]" — the run is waiting on you, but the wrapper does not
 turn a silent wait into an alert on its own: from the outside it is
 indistinguishable from silent work, so it reads as `stalled`, not
-`question`. An `agentwatch ask` call (see `instructions.md`) is what
+`question`. An `snitch ask` call (see `instructions.md`) is what
 reports the question — and while a question is outstanding for the run,
 `stalled` stays suppressed.
 
@@ -84,7 +88,7 @@ reports the question — and while a question is outstanding for the run,
 - **Meaning.** The wrapper sees bytes and exit codes, not intent. "Task
   complete" and "task failed" printed to a log look identical until the
   process exits. Semantic events — real questions, real completions — come
-  from the instructions block or `agentwatch ask`/`done`.
+  from the instructions block or `snitch ask`/`done`.
 
 ## See also
 

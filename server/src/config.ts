@@ -10,8 +10,6 @@ export interface Config {
   machineKeyPepper: string;
   cronSecret: string;
   healthcheckUrl: string;
-  awayMaxHours: number;
-  returnIdleMinutes: number;
 }
 
 const REQUIRED = [
@@ -39,14 +37,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (keyBytes.length !== 32) {
     throw new Error('DEVICE_TOKEN_ENC_KEY must be 32 random bytes, base64-encoded');
   }
-  const awayMaxHours = Number(env.AWAY_MAX_HOURS ?? '8');
-  const returnIdleMinutes = Number(env.RETURN_IDLE_MINUTES ?? '5');
-  if (!Number.isFinite(awayMaxHours) || awayMaxHours <= 0) {
-    throw new Error('AWAY_MAX_HOURS must be a positive number');
-  }
-  if (!Number.isFinite(returnIdleMinutes) || returnIdleMinutes <= 0) {
-    throw new Error('RETURN_IDLE_MINUTES must be a positive number');
-  }
   return {
     databaseUrl: env.DATABASE_URL!,
     firebaseProjectId: env.FIREBASE_PROJECT_ID!,
@@ -59,7 +49,5 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     machineKeyPepper: env.MACHINE_KEY_PEPPER!,
     cronSecret: env.CRON_SECRET!,
     healthcheckUrl: env.HEALTHCHECK_URL!,
-    awayMaxHours,
-    returnIdleMinutes,
   };
 }

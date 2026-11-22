@@ -1,4 +1,4 @@
-// AgentWatch API client (protocol version 1).
+// Snitch API client (protocol version 1).
 // Every request carries X-AgentWatch-Protocol: 1. Errors use the spec envelope
 // {"error": {"code", "message"}} and surface as ApiError.
 
@@ -131,7 +131,27 @@ export interface RecentEvent {
   timestamp: string;
 }
 
+export type QuestionAnswer = { option_id: string; label: string } | { text: string };
+export interface Question {
+  question_id: string;
+  agent: string;
+  host: string;
+  run_id: string;
+  prompt: string;
+  options: { id: string; label: string }[];
+  allow_text: boolean;
+  status: 'pending' | 'answered' | 'cancelled' | 'expired';
+  answer: QuestionAnswer | null;
+  created_at: string;
+  expires_at: string;
+  answered_at: string | null;
+  received_at: string | null;
+}
+
 export interface UserApi {
+  questions(): Promise<{ questions: Question[] }>;
+  question(id: string): Promise<Question>;
+  answerQuestion(id: string, answer: { option_id: string } | { text: string }): Promise<Question>;
   me(): Promise<MeResponse>;
   setNotifications(enabled: boolean): Promise<NotificationsResponse>;
   recentEvents(limit?: number, hours?: number): Promise<{ events: RecentEvent[] }>;
@@ -152,6 +172,9 @@ export function createUserApi(baseUrl: string, getToken: () => Promise<string>):
     return apiRequest<T>(baseUrl, path, { method, body, auth: { kind: 'bearer', token } });
   };
   return {
+    questions: () => call('/api/me/questions', 'GET'),
+    question: (id) => call(`/api/me/questions/${encodeURIComponent(id)}`, 'GET'),
+    answerQuestion: (id, answer) => call(`/api/me/questions/${encodeURIComponent(id)}/answer`, 'POST', answer),
     me: () => call('/api/me', 'GET'),
     setNotifications: (enabled) => call('/api/me/notifications', 'PUT', { enabled }),
     recentEvents: (limit = 20, hours?: number) =>

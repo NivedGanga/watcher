@@ -1,0 +1,11 @@
+.env*
+*service-account*.json
+*serviceaccount*.json
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
+google-services.json
+GoogleService-Info.plist
+node_modules/
+dist/
+tests/
+docker-compose.yml

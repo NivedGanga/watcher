@@ -120,20 +120,16 @@ confirm before building on it). One line of rationale each.
   routed once — **default (confirm)** (as flagged in the brief).
 - Identical `id` always duplicates — **user-specified** (idempotency key).
 
-## Away flag and auto-off
+## Phone alert preference
 
-- Fields, web-app-only writes, state message on every change (including
-  same-value), auto-off on `input_resumed` with `idle_seconds` ≥ 300 and
-  `at` > `phone_alerts_since`, idle < 300 does nothing — **user-specified**.
-- Enabling sets `phone_alerts_since = now`; `until` = `phone_alerts_since` +
-  8 h when on — **default (confirm)**: needed to define `until`.
-- Server-side changes (auto-off, hard cap) also emit a state message —
-  **default (confirm)**: "every change" read to include non-web-app causes.
-
-## Hard cap
-
-- Flag off at `phone_alerts_since` + 8 h — **user-specified**.
-- Enforced on the next job tick — **default (confirm)**.
+- Account-level flag, only the user can change it through the web app, `state`
+  message on every request (even same-value) — **user-specified**.
+- Alerts stay enabled until explicitly disabled. Computer activity and elapsed
+  time do not change the preference — **user-specified**, superseding the
+  previous return-to-computer and eight-hour automatic shutdown rules.
+- Enabling records `phone_alerts_since = now`. The legacy `until` field remains
+  present as `null` in API responses and `""` in state messages — **compatibility
+  default**; there is no expiry to display.
 
 ## Channels
 

@@ -365,7 +365,7 @@
       "account": {"notify_on_phone": false, "phone_alerts_since": "2026-01-01T09:00:00Z", "email_verified": true},
       "devices": [{"id": "dev1", "revoked_at": null, "last_seen_at": "2026-01-01T09:30:00Z"}],
       "events": [
-        {"type": "host_silent", "run_id": "none", "agent": "agentwatch", "summary": "workstation has stopped reporting.", "timestamp": "2026-01-01T10:00:00Z", "blocking": true, "email_allowed": true, "receipt_within_120s": false, "host": "workstation"}
+        {"type": "host_silent", "run_id": "none", "agent": "snitch", "summary": "workstation has stopped reporting.", "timestamp": "2026-01-01T10:00:00Z", "blocking": true, "email_allowed": true, "receipt_within_120s": false, "host": "workstation"}
       ],
       "signals": [],
       "trigger": {"kind": "events"}
@@ -386,7 +386,7 @@
       "account": {"notify_on_phone": true, "phone_alerts_since": "2026-01-01T09:00:00Z", "email_verified": true},
       "devices": [],
       "events": [
-        {"type": "host_silent", "run_id": "none", "agent": "agentwatch", "summary": "workstation has stopped reporting.", "timestamp": "2026-01-01T10:00:00Z", "blocking": true, "email_allowed": true, "receipt_within_120s": false, "host": "workstation"}
+        {"type": "host_silent", "run_id": "none", "agent": "snitch", "summary": "workstation has stopped reporting.", "timestamp": "2026-01-01T10:00:00Z", "blocking": true, "email_allowed": true, "receipt_within_120s": false, "host": "workstation"}
       ],
       "signals": [],
       "trigger": {"kind": "events"}
@@ -407,7 +407,7 @@
       "account": {"notify_on_phone": false, "phone_alerts_since": "2026-01-01T09:00:00Z", "email_verified": true},
       "devices": [],
       "events": [
-        {"type": "host_silent", "run_id": "none", "agent": "agentwatch", "summary": "workstation has stopped reporting.", "timestamp": "2026-01-01T10:00:00Z", "blocking": true, "email_allowed": true, "receipt_within_120s": false, "host": "workstation"}
+        {"type": "host_silent", "run_id": "none", "agent": "snitch", "summary": "workstation has stopped reporting.", "timestamp": "2026-01-01T10:00:00Z", "blocking": true, "email_allowed": true, "receipt_within_120s": false, "host": "workstation"}
       ],
       "signals": [],
       "trigger": {"kind": "events"}
@@ -614,7 +614,7 @@
     "rule": "Deduplication"
   },
   {
-    "name": "auto_off_below_idle_threshold",
+    "name": "return_from_short_idle_preserves_phone_alerts",
     "input": {
       "now": "2026-01-01T10:00:00Z",
       "account": {"notify_on_phone": true, "phone_alerts_since": "2026-01-01T09:00:00Z", "email_verified": true},
@@ -631,10 +631,10 @@
       "state_pushes": [],
       "emails": []
     },
-    "rule": "Away flag and auto-off"
+    "rule": "Phone alert preference"
   },
   {
-    "name": "auto_off_at_idle_threshold",
+    "name": "return_from_long_idle_preserves_phone_alerts",
     "input": {
       "now": "2026-01-01T10:00:00Z",
       "account": {"notify_on_phone": true, "phone_alerts_since": "2026-01-01T09:00:00Z", "email_verified": true},
@@ -646,15 +646,15 @@
       "trigger": {"kind": "signal"}
     },
     "expected": {
-      "notify_on_phone": false,
+      "notify_on_phone": true,
       "pushes": [],
-      "state_pushes": [{"on": "false", "deliveries": 1}],
+      "state_pushes": [],
       "emails": []
     },
-    "rule": "Away flag and auto-off"
+    "rule": "Phone alert preference"
   },
   {
-    "name": "auto_off_signal_before_flag_enabled",
+    "name": "older_input_signal_preserves_phone_alerts",
     "input": {
       "now": "2026-01-01T10:00:00Z",
       "account": {"notify_on_phone": true, "phone_alerts_since": "2026-01-01T09:00:00Z", "email_verified": true},
@@ -671,10 +671,10 @@
       "state_pushes": [],
       "emails": []
     },
-    "rule": "Away flag and auto-off"
+    "rule": "Phone alert preference"
   },
   {
-    "name": "hard_cap_turns_flag_off",
+    "name": "phone_alerts_remain_on_after_eight_hours",
     "input": {
       "now": "2026-01-01T10:00:01Z",
       "account": {"notify_on_phone": true, "phone_alerts_since": "2026-01-01T02:00:00Z", "email_verified": true},
@@ -684,12 +684,12 @@
       "trigger": {"kind": "tick"}
     },
     "expected": {
-      "notify_on_phone": false,
+      "notify_on_phone": true,
       "pushes": [],
-      "state_pushes": [{"on": "false", "deliveries": 1}],
+      "state_pushes": [],
       "emails": []
     },
-    "rule": "Hard cap"
+    "rule": "Phone alert preference"
   },
   {
     "name": "device_active_counts_as_app",

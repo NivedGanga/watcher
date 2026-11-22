@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the AgentWatch spec artifacts.
+"""Validate the Snitch spec artifacts.
 
 Standard library only. Run from anywhere:
 

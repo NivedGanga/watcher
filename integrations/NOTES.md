@@ -6,14 +6,14 @@ Decisions, ambiguities, and known gaps. Ordered roughly by importance.
 
 Measured with `cli/` at the state shown in this commit
 (`PYTHONPATH=cli/src python3 integrations/conformance/harness.py
---agentwatch "python3 -m agentwatch"`):
+--snitch "python3 -m snitch"`):
 
 | Result | Scenarios | Meaning |
 |---|---|---|
 | Path A pass | success, failure, timeout, killed_by_signal, stall_then_recover | Wrapper correctly produces `done`/`failed`/`timed_out`/`stalled`. |
-| Path A fail | question_answered, question_unanswered | **The wrapper does not detect terminal questions.** A prompt printed to the pty followed by a blocked stdin read produces no `question` event — `question_answered` yields only `done`; `question_unanswered` yields `stalled` + `timed_out` (no open question → stall not suppressed). Options: CLI adds blocked-on-input detection, or the spec scenario semantics declare question steps to mean `agentwatch ask` (the CLI's own `cli/tests/fake_agent.py` already takes the second reading). Until then, questions require level 2+ — see the matrix. |
-| Path B pass | question_unanswered | `agentwatch ask` enqueues the `question`, marks the run's question open (suppressing `stalled`), and the run deadline produces `timed_out`. The full mechanism works. |
-| Path B fail | success, question_answered, stall_then_recover | **`agentwatch done` inside a wrapped run double-reports**: the manual `done` plus the wrapper's exit-0 `done` = two events where one is expected (verified directly — outbox holds both, e.g. "custom done" and "{agent} finished."). One task completion should alert once. Suggested CLI fix: `cmd_done` marks the run done-reported in the store and `runner` skips the exit `done` when the flag is set (or dedupe same-run `done` events). Recipes may alternatively tell agents not to call `done` right before exiting. |
+| Path A fail | question_answered, question_unanswered | **The wrapper does not detect terminal questions.** A prompt printed to the pty followed by a blocked stdin read produces no `question` event — `question_answered` yields only `done`; `question_unanswered` yields `stalled` + `timed_out` (no open question → stall not suppressed). Options: CLI adds blocked-on-input detection, or the spec scenario semantics declare question steps to mean `snitch ask` (the CLI's own `cli/tests/fake_agent.py` already takes the second reading). Until then, questions require level 2+ — see the matrix. |
+| Path B pass | question_unanswered | `snitch ask` enqueues the `question`, marks the run's question open (suppressing `stalled`), and the run deadline produces `timed_out`. The full mechanism works. |
+| Path B fail | success, question_answered, stall_then_recover | **`snitch done` inside a wrapped run double-reports**: the manual `done` plus the wrapper's exit-0 `done` = two events where one is expected (verified directly — outbox holds both, e.g. "custom done" and "{agent} finished."). One task completion should alert once. Suggested CLI fix: `cmd_done` marks the run done-reported in the store and `runner` skips the exit `done` when the flag is set (or dedupe same-run `done` events). Recipes may alternatively tell agents not to call `done` right before exiting. |
 | Path C pass | all applicable | Direct HTTP carries every expected event; the fake backend validates schema, headers, and per-item `202` results. |
 | N/A | failure, timeout, killed_by_signal (paths B, C) | Scenarios with no `question`/`done` — nothing an agent can report itself. |
 | N/A | — (path C semantics) | Path C posts `stalled`/`timed_out` where expected for transport parity, but a real direct-HTTP agent can't honestly self-report its own silence or death — those need a supervisor (the wrapper). |
@@ -28,13 +28,13 @@ Measured with `cli/` at the state shown in this commit
   immediately).
 - All harness needs are met by the current CLI surface:
   `run --name N --timeout D --stall D -- CMD`, `ask`, `done`; env contract
-  `AGENTWATCH_CONFIG_DIR`, `AGENTWATCH_DATA_DIR`, `AGENTWATCH_RUN_ID`,
-  `AGENTWATCH_AGENT` (set by the wrapper), `AGENTWATCH_DEV` +
-  `AGENTWATCH_BACKEND_URL` (loopback backend override).
-- `agentwatch` is not on PATH here; the harness ran via
-  `python3 -m agentwatch` with `PYTHONPATH=cli/src`. Without a runnable
+  `SNITCH_CONFIG_DIR`, `SNITCH_DATA_DIR`, `SNITCH_RUN_ID`,
+  `SNITCH_AGENT` (set by the wrapper), `SNITCH_DEV` +
+  `SNITCH_BACKEND_URL` (loopback backend override).
+- `snitch` is not on PATH here; the harness ran via
+  `python3 -m snitch` with `PYTHONPATH=cli/src`. Without a runnable
   CLI, paths A/B report `SKIP`.
-- `agentwatch ask`/`done` are fire-and-forget enqueues: `ask` does **not**
+- `snitch ask`/`done` are fire-and-forget enqueues: `ask` does **not**
   collect the answer — the agent blocks on its own stdin as usual. The
   instructions block's wording ("call when you need a human decision")
   matches this.
@@ -44,7 +44,7 @@ Measured with `cli/` at the state shown in this commit
   "stall after 60 s" defaults were superseded by 5-minute / 15-minute
   CLI defaults — deliberate, not drift. The conformance scenarios pass
   their own `stall_after_s`/`run_timeout_s`, so the harness is unaffected.
-- `AGENTWATCH_OUTPUT_SIGNAL_INTERVAL` exists as a test override for the
+- `SNITCH_OUTPUT_SIGNAL_INTERVAL` exists as a test override for the
   30 s `output_seen` throttle; the harness doesn't need it (signals are
   not part of `expected_events`).
 
@@ -77,9 +77,9 @@ Measured with `cli/` at the state shown in this commit
   the real request machinery (headers, body, status handling) is
   exercised without sockets. `FakeBackend.serve()` exists for a future
   real-CLI delivery test over 127.0.0.1 but is unused by the harness.
-- **`AGENTWATCH_CMD`** tells the instrumented fake agent how to invoke
-  `agentwatch` for nested `ask`/`done` calls (set by the harness;
-  `python -m agentwatch` prefixes are pinned to `sys.executable`).
+- **`SNITCH_CMD`** tells the instrumented fake agent how to invoke
+  `snitch` for nested `ask`/`done` calls (set by the harness;
+  `python -m snitch` prefixes are pinned to `sys.executable`).
 - Question answering is fed through the wrapper's stdin per
   `answer_delay_s`; external `signal` steps are sent to the fake agent's
   pid file. This mirrors "input arrives" / "the process receives signal"
@@ -87,7 +87,7 @@ Measured with `cli/` at the state shown in this commit
 
 ## Sync tool
 
-- Markers: `<!-- agentwatch:start -->` / `<!-- agentwatch:end -->`.
+- Markers: `<!-- snitch:start -->` / `<!-- snitch:end -->`.
   Only the region between (and including) the markers is replaced; all
   other bytes are preserved. Idempotent; `--check` exits 1 on drift;
   files without markers are refused unless `--append` (which adds the
