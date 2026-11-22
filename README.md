@@ -131,3 +131,8 @@ python3 spec/validate.py
 ## Security
 
 See [SECURITY.md](SECURITY.md).
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup,
+checks, and pull request guidance.
