@@ -1,5 +1,5 @@
 {
-  "name": "snitch-tool-win32-x64",
+  "name": "snitch-tool-windows-x64",
   "version": "0.1.7",
   "description": "Prebuilt snitch binary for Windows x64",
   "license": "Apache-2.0",

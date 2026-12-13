@@ -6,13 +6,14 @@ const { createRequire } = require('node:module');
 const path = require('node:path');
 const { existsSync } = require('node:fs');
 
-const id = `snitch-tool-${process.platform}-${process.arch}`;
+const platform = process.platform === 'win32' ? 'windows' : process.platform;
+const id = `snitch-tool-${platform}-${process.arch}`;
 const req = createRequire(__filename);
 
 let binPath;
 try {
   const bundledWindows = path.join(__dirname, 'snitch.exe');
-  if (id === 'snitch-tool-win32-x64' && existsSync(bundledWindows)) {
+  if (id === 'snitch-tool-windows-x64' && existsSync(bundledWindows)) {
     binPath = bundledWindows;
   } else {
     const pkgDir = path.dirname(req.resolve(`${id}/package.json`));

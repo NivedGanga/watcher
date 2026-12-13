@@ -18,7 +18,7 @@
     "snitch-tool-darwin-x64": "0.1.7",
     "snitch-tool-linux-x64": "0.1.7",
     "snitch-tool-linux-arm64": "0.1.7",
-    "snitch-tool-win32-x64": "0.1.7"
+    "snitch-tool-windows-x64": "0.1.7"
   },
   "repository": {
     "type": "git",

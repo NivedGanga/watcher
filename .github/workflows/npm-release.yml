@@ -89,7 +89,8 @@ jobs:
               --prefix "$(dirname "$p")" --allow-same-version
           done
           for t in npm/platforms/*; do
-            npm pkg set "optionalDependencies.snitch-tool-${t##*/}=$RELEASE_VERSION" --prefix npm/snitch
+            package_name="$(node -p 'require(process.argv[1]).name' "$(realpath "$t/package.json")")"
+            npm pkg set "optionalDependencies.$package_name=$RELEASE_VERSION" --prefix npm/snitch
           done
 
       - name: Publish platform packages

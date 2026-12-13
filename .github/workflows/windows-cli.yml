@@ -21,6 +21,7 @@ jobs:
         run: |
           python -m pip install -e './cli[dev]'
           python -m pytest cli/tests
+          node --test npm/tests/launcher.test.cjs
       - name: Build native executable
         run: ./npm/build-windows.ps1
       - name: Verify npm command
