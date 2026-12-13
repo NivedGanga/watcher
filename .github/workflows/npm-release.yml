@@ -97,10 +97,13 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           for p in npm/platforms/*/; do
-            npm publish "$p" --access public --provenance
+            bash npm/publish-if-missing.sh "$p"
           done
+
+      - name: Wait for platform packages to become available
+        run: bash npm/wait-for-packages.sh npm/platforms/*/
 
       - name: Publish launcher
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish npm/snitch --access public --provenance
+        run: bash npm/publish-if-missing.sh npm/snitch
