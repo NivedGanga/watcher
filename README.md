@@ -20,7 +20,7 @@ in `spec/` alone**.
 The CLI package is named `snitch-tool`
 (prebuilt binaries per platform, e.g. `snitch-tool-darwin-arm64` — no
 Python required). The hosted app lives at
-https://agentwatch-web-ten.vercel.app.
+https://snitch.nivedg.in.
 
 For a local install from this checkout, use `pipx install ./cli`.
 
@@ -89,8 +89,7 @@ New macOS and Linux installs use `~/.config/snitch` and `~/.local/share/snitch`.
 Windows uses `%LOCALAPPDATA%\snitch`.
 Existing AgentWatch configuration, machine keys, queued events, and background
 service files are reused when the corresponding Snitch location does not exist.
-Run `snitch install-service` to update an existing service's executable, then
-follow the printed restart/start commands.
+Run `snitch install-service` to update and restart an existing service.
 
 Environment variables now use `SNITCH_`; existing `AGENTWATCH_` settings remain
 supported, with the new names taking precedence. Run `snitch init` (and

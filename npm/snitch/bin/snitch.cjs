@@ -33,7 +33,7 @@ const res = spawnSync(binPath, process.argv.slice(2), {
 });
 
 if (res.error) {
-  console.error(`snitch: failed to launch binary: ${res.error.message}`);
+  console.error('snitch: could not start. Try reinstalling snitch-tool.');
   process.exit(1);
 }
 if (res.signal) {

@@ -106,8 +106,8 @@ and watches for user input returning after an idle period:
 snitch daemon
 ```
 
-On macOS and Linux, install it as a background service. The command prints
-the steps to start it. On Windows, use `snitch daemon` in a separate tab.
+On macOS and Linux, install and start it as a background service with the
+command below. On Windows, use `snitch daemon` in a separate tab.
 
 ```
 snitch install-service      # launchd on macOS, systemd user unit on Linux

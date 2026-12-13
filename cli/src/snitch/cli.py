@@ -84,7 +84,10 @@ def _require_key() -> int | None:
     return None
 
 
-def main(argv: list[str] | None = None) -> int:
+def _main(argv: list[str] | None = None) -> int:
+    if not (sys.argv[1:] if argv is None else argv):
+        build_parser().print_help()
+        return 0
     args = build_parser().parse_args(argv)
 
     try:
@@ -192,6 +195,18 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     finally:
         store.close()
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        return _main(argv)
+    except service.ServiceError as exc:
+        _err(str(exc))
+    except OSError:
+        _err("Snitch couldn't access a required file or program. Check its permissions and try again.")
+    except Exception:
+        _err("Snitch couldn't complete that command. Please try again.")
+    return 1
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 import os
 import stat
 import sys
+import subprocess
 
 import pytest
 
@@ -105,6 +106,8 @@ def test_login_opens_browser_unless_disabled(env, store, backend, config):
 
 def test_login_offers_service_install(env, store, backend, config,
                                       monkeypatch, tmp_path):
+    from snitch import service
+    monkeypatch.setattr(service, "_run", lambda *a, **kw: subprocess.CompletedProcess(a, 1 if a[1:2] == ("print",) else 0))
     monkeypatch.setenv("HOME", str(tmp_path))
     rc, out, err, _ = _run_login(
         config, store, no_service=False, input_fn=lambda p: "y\n"
@@ -125,6 +128,8 @@ def test_login_offers_service_install(env, store, backend, config,
 
 def test_login_yes_flag_accepts_service(env, store, backend, config,
                                         monkeypatch, tmp_path):
+    from snitch import service
+    monkeypatch.setattr(service, "_run", lambda *a, **kw: subprocess.CompletedProcess(a, 1 if a[1:2] == ("print",) else 0))
     monkeypatch.setenv("HOME", str(tmp_path))
     prompts = []
 
@@ -136,6 +141,20 @@ def test_login_yes_flag_accepts_service(env, store, backend, config,
         config, store, no_service=False, yes=True, input_fn=fail_prompt
     )
     assert rc == 0 and not prompts
+
+
+def test_login_reports_service_failure_without_undoing_login(env, store, backend, config, monkeypatch):
+    from snitch import service
+
+    def fail():
+        raise service.ServiceError("internal service manager details")
+
+    monkeypatch.setattr(service, "install", fail)
+    rc, out, err, _ = _run_login(config, store, no_service=False, yes=True)
+    assert rc == 0
+    assert machinekey.logged_in()
+    assert "Signed in, but could not start the background service" in " ".join(err)
+    assert "internal service manager details" not in " ".join(err)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions")

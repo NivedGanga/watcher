@@ -54,10 +54,10 @@ def login(
         if exc.status == 426:
             err(UPGRADE_MESSAGE)
         else:
-            err(f"Could not start login: {exc}")
+            err("Could not start login. Please try again.")
         return 1
-    except NetworkError as exc:
-        err(f"Could not reach {config.backend_url}: {exc}")
+    except NetworkError:
+        err("Could not reach Snitch. Check your internet connection and try again.")
         return 1
 
     start = start or {}
@@ -108,10 +108,10 @@ def login(
             if exc.status == 426:
                 err(UPGRADE_MESSAGE)
             else:
-                err(f"Login failed: {exc}")
+                err("Login failed. Please try again.")
             return 1
-        except NetworkError as exc:
-            err(f"Network error while polling: {exc}")
+        except NetworkError:
+            err("Connection lost during login. Check your internet connection and try again.")
             return 1
         except KeyboardInterrupt:
             out("Login cancelled.")
@@ -123,8 +123,8 @@ def login(
 
     try:
         machinekey.write_key(key)
-    except OSError as exc:
-        err(f"Could not save the machine key: {exc}")
+    except OSError:
+        err("Could not save the machine key. Check your file permissions and try again.")
         return 1
     config.set("general", "machine_id", machine_id)
     config.save()
@@ -140,8 +140,8 @@ def login(
             key=key,
         )
         out("Test email sent.")
-    except (ApiError, NetworkError) as exc:
-        err(f"Test email could not be sent ({exc}); continuing anyway.")
+    except (ApiError, NetworkError):
+        err("Test email could not be sent; continuing anyway.")
 
     if not no_service and not service.supported():
         out("Start alert delivery in a separate terminal: snitch daemon")
@@ -156,8 +156,11 @@ def login(
                 answer = "n"
             install = answer.strip().lower() in ("", "y", "yes")
         if install:
-            for line in service.install():
-                out(line)
+            try:
+                for line in service.install():
+                    out(line)
+            except (service.ServiceError, OSError):
+                err("Signed in, but could not start the background service. Run snitch daemon in a terminal instead.")
 
     return 0
 

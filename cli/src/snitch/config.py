@@ -219,7 +219,7 @@ def load(path: Path | None = None) -> Config:
         try:
             raw = tomllib.loads(path.read_text(encoding="utf-8"))
         except (OSError, tomllib.TOMLDecodeError) as exc:
-            raise ConfigError(f"cannot read {path}: {exc}") from exc
+            raise ConfigError(f"cannot read {path}; check the file permissions and format") from exc
         for section in ("general", "heartbeat", "idle"):
             body = _validate_section(raw, section)
             for key, value in body.items():

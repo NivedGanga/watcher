@@ -2,6 +2,7 @@
 
 
 import pytest
+import subprocess
 
 from snitch import service
 
@@ -11,6 +12,7 @@ def fake_home(tmp_path, monkeypatch):
     monkeypatch.setattr(service.Path, "home", lambda: tmp_path)
     monkeypatch.setattr(service.os, "getuid", lambda: 1000, raising=False)
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.setattr(service, "_run", lambda *args, **kwargs: subprocess.CompletedProcess(args, 1 if args[1:2] == ("print",) else 0))
     return tmp_path
 
 
@@ -23,7 +25,7 @@ def test_install_macos_writes_plist(fake_home):
     assert "/usr/local/bin/snitch" in content
     assert "<string>daemon</string>" in content
     text = "\n".join(lines)
-    assert "launchctl bootstrap" in text  # start commands printed
+    assert "installed and started" in text
     assert service.is_installed("darwin")
 
 
@@ -34,7 +36,7 @@ def test_install_linux_writes_unit(fake_home):
     content = unit.read_text()
     assert "ExecStart=/opt/venvs/aw/bin/snitch daemon" in content
     text = "\n".join(lines)
-    assert "systemctl --user enable --now snitch.service" in text
+    assert "installed and started" in text
     assert service.is_installed("linux")
 
 
@@ -64,8 +66,37 @@ def test_upgrade_reuses_legacy_service(fake_home, platform, relative_path):
     assert "/usr/local/bin/snitch" in legacy.read_text()
     if platform == "darwin":
         assert "<string>com.agentwatch.daemon</string>" in legacy.read_text()
-        assert "launchctl bootout" in lines
+        assert "installed and started" in lines
     else:
-        assert "systemctl --user restart agentwatch.service" in lines
+        assert "installed and started" in lines
     service.uninstall(platform)
     assert not legacy.exists()
+
+
+def test_existing_launchd_service_is_reloaded(fake_home, monkeypatch):
+    calls = []
+
+    def run(*args, **kwargs):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(service, "_run", run)
+    service.install(platform="darwin", executable="/usr/local/bin/snitch")
+    assert [call[1] for call in calls] == ["print", "bootout", "bootstrap"]
+
+
+def test_service_failure_is_user_friendly(monkeypatch):
+    def run(*args, **kwargs):
+        return subprocess.CompletedProcess(args, 1, stderr=b"sensitive system detail")
+
+    monkeypatch.setattr(service.subprocess, "run", run)
+    with pytest.raises(service.ServiceError, match="Could not start or stop") as error:
+        service._run("launchctl", "bootstrap", "gui/1000", "test.plist")
+    assert "sensitive system detail" not in str(error.value)
+
+
+def test_frozen_service_uses_binary_not_node_wrapper(monkeypatch, tmp_path):
+    executable = tmp_path / "snitch"
+    monkeypatch.setattr(service.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(service.sys, "executable", str(executable))
+    assert service._executable() == str(executable.resolve())

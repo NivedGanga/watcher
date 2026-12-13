@@ -28,7 +28,7 @@ snitch init                 # seeds AGENTS.md so agents discover the tool
 In PowerShell or Command Prompt, run `snitch daemon` in a separate tab
 instead of `snitch install-service`.
 
-The dashboard is hosted at https://agentwatch-web-ten.vercel.app — sign in
+The dashboard is hosted at https://snitch.nivedg.in — sign in
 there on your phone, allow notifications, and flip **Phone alerts** on.
 
 ## Use it
@@ -82,5 +82,5 @@ the machine. Redaction happens locally before anything is queued.
 ## Links
 
 - Repo + spec: https://github.com/NivedGanga/watcher
-- Web PWA: https://agentwatch-web-ten.vercel.app
+- Web PWA: https://snitch.nivedg.in
 - Release notes: https://github.com/NivedGanga/watcher/releases

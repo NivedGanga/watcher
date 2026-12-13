@@ -95,7 +95,7 @@ export function MachinesSection() {
         <summary>Computer setup instructions</summary>
         <p className="muted small">Run these commands in a terminal in your project. Approve the login code here when prompted.</p>
         <pre className="command-block"><code>{'npm install -g snitch-tool\nsnitch login\nsnitch init'}</code></pre>
-        <p className="muted small">For alert delivery, run <code>snitch daemon</code> in a separate terminal. On macOS and Linux, <code>snitch install-service</code> prints instructions for setting up background delivery.</p>
+        <p className="muted small">For alert delivery, run <code>snitch daemon</code> in a separate terminal. On macOS and Linux, <code>snitch install-service</code> sets up background delivery.</p>
         <p className="muted small">Already connected? Run <code>snitch test</code> on your computer to check delivery.</p>
       </details>
     </section>

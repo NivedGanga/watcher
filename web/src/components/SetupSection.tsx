@@ -25,7 +25,7 @@ export function SetupSection({ setup }: { setup: ReturnType<typeof useSetup> }) 
             {!steps[0] && <>
               <p className="muted small">Open a terminal in your project and run:</p>
               <pre className="command-block"><code>{'npm install -g snitch-tool\nsnitch login\nsnitch init'}</code></pre>
-              <p className="muted small">Approve the login code here. For alert delivery, run <code>snitch daemon</code> in a separate terminal. On macOS and Linux, <code>snitch install-service</code> prints instructions for setting up background delivery.</p>
+              <p className="muted small">Approve the login code here. For alert delivery, run <code>snitch daemon</code> in a separate terminal. On macOS and Linux, <code>snitch install-service</code> sets up background delivery.</p>
               <Link className="button primary" to="/connect">Enter connection code<Icon name="arrow" /></Link>
             </>}
           </div>

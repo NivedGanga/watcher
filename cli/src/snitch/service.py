@@ -1,13 +1,10 @@
-"""Install/remove the background service (launchd or systemd user unit).
-
-The service is never started here; the start commands are printed for the
-user to run.
-"""
+"""Install and manage the background service (launchd or systemd user unit)."""
 
 from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import sys
 import sysconfig
 from importlib import resources
@@ -20,6 +17,10 @@ SYSTEMD_UNIT = "snitch.service"
 
 
 def _executable() -> str:
+    # The npm launcher requires Node, which may not be in a service's PATH.
+    # Frozen distributions are already running the native bundled executable.
+    if getattr(sys, "frozen", False):
+        return str(Path(sys.executable).resolve())
     found = shutil.which("snitch")
     if found:
         return str(Path(found).resolve())
@@ -77,38 +78,48 @@ def is_installed(platform: str | None = None) -> bool:
     return supported(platform) and service_path(platform).exists()
 
 
+class ServiceError(Exception):
+    """A service manager could not complete the requested operation."""
+
+
+def _run(*args: str, check: bool = True) -> subprocess.CompletedProcess:
+    try:
+        result = subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    except OSError as exc:
+        raise ServiceError("Could not access the background service manager. Run snitch daemon in a terminal instead.") from exc
+    if check and result.returncode:
+        raise ServiceError("Could not start or stop the background service. Run snitch daemon in a terminal instead.")
+    return result
+
+
 def install(platform: str | None = None, executable: str | None = None) -> list[str]:
-    """Write the unit file. Returns lines to print for the user."""
+    """Write, register and start the service."""
     platform = platform or sys.platform
     exe = executable or _executable()
     if platform == "darwin":
         target = launchd_plist_path()
-        replacing = target.exists()
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(
             _render(_template(LAUNCHD_LABEL + ".plist"), exe).replace(LAUNCHD_LABEL, target.stem),
             encoding="utf-8",
         )
         uid = os.getuid()
-        return [
-            f"Wrote {target}",
-            "Start the daemon with:",
-            *([f"  launchctl bootout gui/{uid}/{target.stem}"] if replacing else []),
-            f"  launchctl bootstrap gui/{uid} {target}",
-        ]
+        label = f"gui/{uid}/{target.stem}"
+        if _run("launchctl", "print", label, check=False).returncode == 0:
+            _run("launchctl", "bootout", label)
+        _run("launchctl", "bootstrap", f"gui/{uid}", str(target))
+        return ["Background service installed and started."]
     target = systemd_unit_path()
     replacing = target.exists()
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
         _render(_template(SYSTEMD_UNIT), exe), encoding="utf-8"
     )
-    return [
-        f"Wrote {target}",
-        "Start the daemon with:",
-        "  systemctl --user daemon-reload",
-        f"  systemctl --user enable --now {target.name}",
-        *([f"  systemctl --user restart {target.name}"] if replacing else []),
-    ]
+    _run("systemctl", "--user", "daemon-reload")
+    _run("systemctl", "--user", "enable", "--now", target.name)
+    if replacing:
+        _run("systemctl", "--user", "restart", target.name)
+    return ["Background service installed and started."]
 
 
 def uninstall(platform: str | None = None) -> list[str]:

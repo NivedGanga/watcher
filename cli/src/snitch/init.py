@@ -71,8 +71,8 @@ def cmd_init(agents: list[str], global_scope: bool, out=print) -> int:
     for t in targets:
         try:
             result = _apply(t, block, out)
-        except OSError as exc:
-            out(f"{t}: failed ({exc})")
+        except OSError:
+            out(f"{t}: could not update this file; check its permissions")
             status = 1
             continue
         out(f"{t}: {result}")

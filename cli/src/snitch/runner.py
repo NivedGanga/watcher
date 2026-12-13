@@ -52,8 +52,8 @@ def _exec_child(command: list[str], env_updates: dict[str, str]) -> None:
     env.update(env_updates)
     try:
         os.execvpe(command[0], command, env)
-    except OSError as exc:
-        print(f"snitch: cannot run {command[0]}: {exc}", file=sys.stderr)
+    except OSError:
+        print(f"snitch: could not run {command[0]}. Check that it is installed and executable.", file=sys.stderr)
         os._exit(127)
 
 
@@ -286,8 +286,8 @@ def run_command(
             code, sig = run(
                 command, env_updates, stdin, stdout, on_start, saw_output, check_timers
             )
-        except OSError as exc:
-            print(f"snitch: {exc}", file=sys.stderr)
+        except OSError:
+            print(f"snitch: could not run {command[0]}. Check that it is installed and executable.", file=sys.stderr)
             code, sig = 127, None
     else:
         code, sig = _run_posix(
