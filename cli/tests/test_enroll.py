@@ -149,6 +149,7 @@ def test_login_reports_service_failure_without_undoing_login(env, store, backend
     def fail():
         raise service.ServiceError("internal service manager details")
 
+    monkeypatch.setattr(service, "supported", lambda: True)
     monkeypatch.setattr(service, "install", fail)
     rc, out, err, _ = _run_login(config, store, no_service=False, yes=True)
     assert rc == 0
